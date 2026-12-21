@@ -1,4 +1,7 @@
 # AccessPath — MVP implementation plan
+## Review-phase revision (2026-12-21)
+The user's urgent review brief supersedes the module order and offline-first MVP requirement below. Preserve the tested M00/M01 work. Deliver a consumer-facing Compose shell, sample venue routing/facilities, local preferences and spoken guidance first; add a cloud AI provider behind a local key-holding proxy only after credentials and free-tier eligibility are verified. Gemini Live is preferred if feasible; a bounded multimodal request is the fallback. The existing on-device detector remains a debug aid, with its failed M01 five-class gate clearly reported. No model weights in Git or public APK. All routing from the sample venue is simulated and must be labeled as such. Never claim safe independent navigation. Build/install and test the review flow on the connected phone, then record exact implemented versus blocked capabilities.
+
 ## Goal and scope
 PS35 requires smartphone camera or simulated sensor data, common obstacle identification, selected object recognition, audio guidance, accessible routes and facilities. First release targets blind/low-vision users; mobility profiles later. Offline core, proactive contextual alerts, optional downloadable venue packs. This is a 24-hour prototype, not a certified mobility aid. No claim of clear/safe path, exact positioning or universal language support.
 

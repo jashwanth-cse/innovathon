@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
                     if (BuildConfig.DEBUG) {
                         Button(onClick = {
                             startActivity(Intent().setClassName(this@MainActivity, "org.accesspath.prototype.VisionHarnessActivity"))
-                        }) { Text("Open M01 vision harness") }
+                        }) { Text("Explore or find objects (M01 prototype)") }
                     }
                 }
             }

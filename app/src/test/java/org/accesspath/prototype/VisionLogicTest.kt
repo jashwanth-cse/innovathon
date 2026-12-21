@@ -10,7 +10,7 @@ class VisionLogicTest {
             VisionDetection("chair", 0.8f, box, 900),
             VisionDetection("bottle", 0.9f, box, 900),
             VisionDetection("dog", 0.9f, box, 900),
-            VisionDetection("chair", 0.4f, box, 900),
+            VisionDetection("chair", 0.3f, box, 900),
             VisionDetection("chair", 0.9f, box, -10)
         )
         assertEquals(1, VisionLogic.visible(values, "chair", 1000).size)

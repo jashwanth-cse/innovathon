@@ -30,9 +30,10 @@ data class TrialTally(
 }
 
 object VisionLogic {
+    const val scoreThreshold = 0.4f // Human-approved M01 debug experiment; acceptance gate stays 8/10.
     val targets = listOf("All", "person", "chair", "bottle", "backpack", "cup")
     fun visible(detections: List<VisionDetection>, target: String, nowMillis: Long): List<VisionDetection> =
-        detections.filter { it.label in targets.drop(1) && (target == "All" || it.label == target) && it.confidence >= 0.6f && nowMillis - it.timestampMillis <= 1_000L && nowMillis >= it.timestampMillis }
+        detections.filter { it.label in targets.drop(1) && (target == "All" || it.label == target) && it.confidence >= scoreThreshold && nowMillis - it.timestampMillis <= 1_000L && nowMillis >= it.timestampMillis }
     fun horizontalPosition(box: VisionBox): String = when {
         (box.left + box.right) / 2f < 0.33f -> "left"
         (box.left + box.right) / 2f > 0.67f -> "right"

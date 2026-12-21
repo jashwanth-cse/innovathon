@@ -1,4 +1,5 @@
 # AccessPath — shared development status
+Review-phase priority changed by user on 2026-12-21: build a cohesive consumer-facing MVP, with cloud AI if a free-tier key and safe proxy are available. Earlier module sequencing and offline-first MVP rules are superseded by that user request; safety and honest evidence rules remain. Existing M00/M01 results are preserved. Review app implementation is IN PROGRESS on `feat/M01` until the working tree can be safely branched.
 M00 audit performed 2026-12-21. The repository contains planning files only and has no commits or Android project. Local JDK 21, Android SDK platforms 34–37, build tools, Gradle distributions and Android dependency cache were found. ADB lists no device. No build or device test has run. Integration lead coordinates edits.
 
 | Module | Owner | State | Evidence / blocker |

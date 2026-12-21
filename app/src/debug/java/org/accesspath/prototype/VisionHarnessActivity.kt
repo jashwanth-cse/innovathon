@@ -139,7 +139,7 @@ class VisionHarnessActivity : ComponentActivity() {
                 val options = ObjectDetector.ObjectDetectorOptions.builder()
                     .setBaseOptions(BaseOptions.builder().setModelAssetPath("efficientdet_lite0_int8.tflite").build())
                     .setRunningMode(RunningMode.IMAGE)
-                    .setScoreThreshold(0.6f)
+                    .setScoreThreshold(VisionLogic.scoreThreshold)
                     .setMaxResults(10)
                     .build()
                 detector = ObjectDetector.createFromOptions(this, options)
