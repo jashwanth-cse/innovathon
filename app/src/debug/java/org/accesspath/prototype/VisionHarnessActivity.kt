@@ -60,6 +60,11 @@ class VisionHarnessActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        target = intent.getStringExtra("target")?.takeIf { it in VisionLogic.targets } ?: "All"
+        if (intent.getBooleanExtra("autoStart", false)) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) running = true
+            else permission.launch(Manifest.permission.CAMERA)
+        }
         setContent {
             val context = LocalContext.current
             MaterialTheme {

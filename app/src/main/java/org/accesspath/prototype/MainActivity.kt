@@ -2,9 +2,11 @@ package org.accesspath.prototype
 
 import android.content.Intent
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -24,16 +26,35 @@ import java.net.URL
 import java.util.Locale
 import org.json.JSONObject
 
-private val deepTeal = Color(0xFF064F56)
-private val ink = Color(0xFF123339)
-private val pale = Color(0xFFEAF5F8)
-private val sky = Color(0xFFD9EDF3)
+private val deepTeal = Color(0xFFC6FF00)
+private val ink = Color(0xFFFFFFFF)
+private val pale = Color(0xFF101110)
+private val sky = Color(0xFF242624)
 
 class MainActivity : ComponentActivity() {
     private lateinit var speech: TextToSpeech
     private var speechReady by mutableStateOf(false)
     private var speechStatus by mutableStateOf("")
+    private var heardCommand by mutableStateOf("")
+    private var listening by mutableStateOf(false)
     private val settings by lazy { getSharedPreferences("accesspath_preferences", MODE_PRIVATE) }
+    private val voiceLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        listening = false
+        heardCommand = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+        if (heardCommand.isBlank()) speechStatus = "No voice command heard. Try again or use touch controls."
+    }
+
+    private fun listen(language: String) {
+        speech.stop()
+        try {
+            listening = true
+            voiceLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (language == "ta") "ta-IN" else "en-IN")
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Say an AccessPath command")
+            })
+        } catch (_: Exception) { listening = false; speechStatus = "Speech recognition unavailable on this phone." }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +70,7 @@ class MainActivity : ComponentActivity() {
             var aiPrompt by remember { mutableStateOf("") }
             var aiResponse by remember { mutableStateOf("Text-only AI demo requires the local proxy on your computer.") }
             var aiBusy by remember { mutableStateOf(false) }
+            var lastSpoken by remember { mutableStateOf("") }
             val isTamil = language == "ta"
             fun label(en: String, ta: String) = if (isTamil) ta else en
             fun speak(text: String) {
@@ -57,12 +79,32 @@ class MainActivity : ComponentActivity() {
                 if (result < 0) { speechStatus = label("Selected offline voice is unavailable", "தேர்ந்தெடுத்த குரல் கிடைக்கவில்லை"); return }
                 speech.setSpeechRate(if (slowSpeech) 0.75f else 1f)
                 speech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "accesspath")
+                lastSpoken = text
                 speechStatus = ""
             }
-            fun openVision() {
-                if (BuildConfig.DEBUG) startActivity(Intent().setClassName(this@MainActivity, "org.accesspath.prototype.VisionHarnessActivity"))
+            fun openVision(target: String = "All") {
+                if (BuildConfig.DEBUG) startActivity(Intent().setClassName(this@MainActivity, "org.accesspath.prototype.VisionHarnessActivity").putExtra("target", target).putExtra("autoStart", true))
             }
-            MaterialTheme(colors = lightColors(primary = deepTeal, secondary = deepTeal, background = pale, surface = Color.White, onPrimary = Color.White, onSurface = ink)) {
+            LaunchedEffect(heardCommand) {
+                if (heardCommand.isNotBlank()) {
+                    val command = VoiceCommandRouter.parse(heardCommand)
+                    heardCommand = ""
+                    when (command) {
+                        VoiceCommand.Explore -> { speak("Opening camera observations. Keep the phone stationary."); openVision() }
+                        is VoiceCommand.Find -> { speak("Looking for ${command.target}. Detection is experimental."); openVision(command.target) }
+                        is VoiceCommand.Route -> { destination = command.destination; screen = "navigate"; speak("Opening a simulated route to ${command.destination}. Confirm your position with a sighted person.") }
+                        VoiceCommand.Facilities -> { screen = "facilities"; speak("Opening sample facilities.") }
+                        VoiceCommand.Alternate -> { simulatedBlock = true; screen = "navigate"; speak("Showing an illustrative alternative route for a simulated corridor block.") }
+                        VoiceCommand.Repeat -> if (lastSpoken.isNotBlank()) speak(lastSpoken)
+                        VoiceCommand.Stop -> { speech.stop(); screen = "home"; speechStatus = "Guidance stopped" }
+                        VoiceCommand.Home -> screen = "home"
+                        VoiceCommand.Tamil -> { language = "ta"; settings.edit().putString("language", language).apply(); speak("தமிழ் தேர்ந்தெடுக்கப்பட்டது") }
+                        VoiceCommand.English -> { language = "en"; settings.edit().putString("language", language).apply(); speak("English selected") }
+                        VoiceCommand.Unknown -> speak("That command is not available. Try explore, find bottle, sample restroom, repeat, or stop.")
+                    }
+                }
+            }
+            MaterialTheme(colors = darkColors(primary = deepTeal, secondary = deepTeal, background = pale, surface = sky, onPrimary = Color.Black, onSurface = ink)) {
                 Surface(color = pale, modifier = Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (screen != "welcome") {
@@ -70,6 +112,10 @@ class MainActivity : ComponentActivity() {
                                 if (screen != "home") Button(onClick = { screen = "home" }) { Text(label("Back", "பின்செல்")) }
                                 Text("AccessPath", style = MaterialTheme.typography.h4, color = deepTeal, fontWeight = FontWeight.Bold)
                             }
+                        }
+                        if (screen != "welcome") {
+                            PrimaryAction(if (listening) "Listening…" else label("●  Speak a command", "●  கட்டளை பேசுங்கள்"), "Open device speech recognition") { listen(language) }
+                            Text("Tap to speak • Device speech service may use network • No background listening", color = Color(0xFFA8ADA8))
                         }
                         when (screen) {
                             "welcome" -> {
@@ -84,7 +130,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             "home" -> {
-                                Text(label("Your space, described clearly", "உங்கள் இடம், தெளிவாக விவரிக்கப்படுகிறது"), style = MaterialTheme.typography.h5, fontWeight = FontWeight.Bold)
+                                Text(label("Ready to assist", "உதவத் தயார்"), style = MaterialTheme.typography.h5, fontWeight = FontWeight.Bold)
                                 StatusCard(label("Optional text AI via local computer proxy", "உள்ளூர் கணினி மூலம் விருப்ப உரை AI"))
                                 Text(label("Quick access", "விரைவு அணுகல்"), style = MaterialTheme.typography.h6)
                                 FeatureCard(label("Explore surroundings", "சுற்றுப்புறத்தை ஆராயுங்கள்"), label("Live camera observations; no clear-path claim", "நேரடி கேமரா கவனிப்புகள்")) { openVision() }
@@ -163,7 +209,7 @@ class MainActivity : ComponentActivity() {
                                 PrimaryAction("தமிழ்", "தமிழைத் தேர்ந்தெடுக்கவும்") { language = "ta"; settings.edit().putString("language", language).apply() }
                                 PrimaryAction(if (slowSpeech) "Speech speed: slow" else "Speech speed: normal", "Change speech speed") { slowSpeech = !slowSpeech; settings.edit().putBoolean("slow_speech", slowSpeech).apply() }
                                 PrimaryAction(if (vibration) "Vibration preference: on" else "Vibration preference: off", "Change vibration preference") { vibration = !vibration; settings.edit().putBoolean("vibration", vibration).apply() }
-                                Text("AI connection: unavailable. No camera or microphone data is uploaded by this build.")
+                                Text("Optional text AI uses the local proxy. Device speech recognition may use its own network service. Camera is processed on-device in this build.")
                                 Text("This prototype cannot confirm a clear path, exact distance, or your indoor position. It does not replace a cane or guide dog.")
                                 if (BuildConfig.DEBUG) Button(onClick = { screen = "lab" }) { Text("Developer test lab") }
                             }
@@ -189,10 +235,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable private fun FeatureCard(title: String, subtitle: String, onClick: () -> Unit) {
-    Card(shape = RoundedCornerShape(20.dp), elevation = 4.dp, backgroundColor = Color.White, modifier = Modifier.fillMaxWidth()) {
+    Card(shape = RoundedCornerShape(20.dp), elevation = 4.dp, backgroundColor = sky, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.h6, color = ink, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = ink)
+            Text(subtitle, color = Color(0xFFD1D6D1))
             Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Open $title") }
         }
     }
@@ -206,7 +252,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable private fun SampleMap(route: VenueRoute) {
     val selected = route.nodes.map { it.id }.toSet()
-    Canvas(Modifier.fillMaxWidth().height(180.dp).background(Color.White, RoundedCornerShape(18.dp)).padding(12.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(240.dp).background(Color(0xFF181A18), RoundedCornerShape(18.dp)).padding(12.dp)) {
         SampleVenue.edges.forEach { edge ->
             val a = SampleVenue.nodes.first { it.id == edge.a }
             val b = SampleVenue.nodes.first { it.id == edge.b }

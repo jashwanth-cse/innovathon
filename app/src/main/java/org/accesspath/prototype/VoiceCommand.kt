@@ -1,0 +1,42 @@
+package org.accesspath.prototype
+
+sealed interface VoiceCommand {
+    data object Explore : VoiceCommand
+    data class Find(val target: String) : VoiceCommand
+    data class Route(val destination: String) : VoiceCommand
+    data object Facilities : VoiceCommand
+    data object Alternate : VoiceCommand
+    data object Repeat : VoiceCommand
+    data object Stop : VoiceCommand
+    data object Home : VoiceCommand
+    data object Tamil : VoiceCommand
+    data object English : VoiceCommand
+    data object Unknown : VoiceCommand
+}
+
+object VoiceCommandRouter {
+    fun parse(raw: String): VoiceCommand {
+        val q = raw.lowercase().trim()
+        return when {
+            q.contains("stop") || q.contains("நிறுத்து") -> VoiceCommand.Stop
+            q.contains("repeat") -> VoiceCommand.Repeat
+            q.contains("tamil") || q.contains("தமிழ்") -> VoiceCommand.Tamil
+            q.contains("english") -> VoiceCommand.English
+            q.contains("home") -> VoiceCommand.Home
+            q.contains("another route") || q.contains("alternative route") || q.contains("blocked") -> VoiceCommand.Alternate
+            q.contains("bottle") -> VoiceCommand.Find("bottle")
+            q.contains("chair") -> VoiceCommand.Find("chair")
+            q.contains("person") -> VoiceCommand.Find("person")
+            q.contains("backpack") -> VoiceCommand.Find("backpack")
+            q.contains("cup") -> VoiceCommand.Find("cup")
+            q.contains("explore") || q.contains("surroundings") || q.contains("in front") -> VoiceCommand.Explore
+            q.contains("restroom") || q.contains("toilet") -> VoiceCommand.Route("restroom")
+            q.contains("reception") -> VoiceCommand.Route("reception")
+            q.contains("water") -> VoiceCommand.Route("water")
+            q.contains("help desk") -> VoiceCommand.Route("help")
+            q.contains("elevator") || q.contains("lift") -> VoiceCommand.Route("elevator")
+            q.contains("facility") || q.contains("facilities") -> VoiceCommand.Facilities
+            else -> VoiceCommand.Unknown
+        }
+    }
+}
