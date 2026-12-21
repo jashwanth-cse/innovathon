@@ -116,7 +116,7 @@ object CampusGuidance {
             }
         }
         val segment = route.segments[currentIndex]
-        val hazard = if (segment.hazards.isEmpty()) "" else " Mapped sample warning: ${segment.hazards.joinToString()}."
+        val hazard = if (segment.hazards.isEmpty()) "" else " Caution: ${segment.hazards.joinToString()} ahead."
         return "$turn toward ${next.name}.$hazard"
     }
 }

@@ -1,5 +1,11 @@
 # Immersive navigation checkpoint
 
+## Slow playback update
+
+The venue demo advances `segmentProgress` by 0.025 every 1.8 seconds (about 72 seconds per graph edge), interpolates the marker between route nodes, and animates the camera centre toward the marker. It announces route turns at junctions through the existing text-to-speech path. UI labels and speech are shorter; a compact campus demo disclosure remains so fictional position is not represented as live localization. This animation is time based and does not reflect real walking.
+
+The corrected `gradlew.bat --offline :app:testDebugUnitTest :app:assembleDebug` completed with exit 0 and 49 unit tests. `adb install -r` returned `Success` on the connected Vivo Android 16; package `lastUpdateTime` is `2026-12-21 23:45:02`. Final APK SHA-256: `E96DF98BCA8676A43BFDE7262909B90904313DE43830990C24C4CA07F9D69771`. App launch command exited 0, but the Vivo lock/notification screen covered the app; final moving-marker screenshot, audible turn quality and user observation are NOT RUN. The earlier [perspective screenshot](phone-perspective.png) predates slow playback.
+
 The existing venue graph uses local fictional coordinates and a flat Compose Canvas. The outdoor feature reads location once through Android `LocationManager`; it has no continuous tracking. Neither MapLibre nor Google Play Services Location is cached.
 
 Added `CampusProjection.kt`, a pure Kotlin 55° pitched perspective transform with two unit tests. The Android venue renderer now projects roof and wall polygons, route lines and labels through it. The demo marker moves smoothly between route nodes while the projected camera follows and rotates toward the next segment. Manual pin placement snaps to the nearest projected corridor. This is a local fictional demo; it does not use GPS for indoor positioning.

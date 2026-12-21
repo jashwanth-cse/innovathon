@@ -85,10 +85,11 @@ class CampusActivity : ComponentActivity() {
             var profile by remember { mutableStateOf(initialProfile) }
             var blocked by remember { mutableStateOf(emptySet<String>()) }
             var currentIndex by remember { mutableIntStateOf(0) }
+            var segmentProgress by remember { mutableFloatStateOf(0f) }
             var playing by remember { mutableStateOf(false) }
             var optionsExpanded by remember { mutableStateOf(false) }
             var hazardsConfirmed by remember { mutableStateOf(false) }
-            var status by remember { mutableStateOf("Position is simulated. Tap a corridor to move the starting pin.") }
+            var status by remember { mutableStateOf("Choose a destination.") }
             val accessibleRoute = remember(pin, destination, blocked) { destination?.let { graph.route(pin, it, CampusProfile.ACCESSIBILITY_FIRST, blocked) } }
             val shortestRoute = remember(pin, destination, blocked) { destination?.let { graph.route(pin, it, CampusProfile.SHORTEST, blocked) } }
             val selected = if (profile == CampusProfile.ACCESSIBILITY_FIRST) accessibleRoute else shortestRoute
@@ -98,33 +99,37 @@ class CampusActivity : ComponentActivity() {
                 else "${route.meters.toInt()} sample map metres. About ${route.estimatedSeconds} seconds at an assumed 0.9 metres per second. ${if (route.hazards.isEmpty()) "No hazards are marked on this sample route." else "Mapped warnings: ${route.hazards.joinToString()}."}"
             LaunchedEffect(initialDestination, speechReady) {
                 if (speechReady && initialDestination != null) {
-                    speak("${graph.facilities().first { it.id == initialDestination }.name} selected on the fictional campus map. Position is simulated. Accessibility first: ${describeRoute(accessibleRoute)} Shortest: ${describeRoute(shortestRoute)}")
+                    val route = accessibleRoute
+                    if (route != null) speak("${graph.facilities().first { it.id == initialDestination }.name}. ${CampusGuidance.instruction(route, 0)}")
                 }
             }
             fun chooseDestination(id: String) {
-                playing = false; blocked = emptySet(); destination = id; currentIndex = 0; hazardsConfirmed = false
+                playing = false; segmentProgress = 0f; blocked = emptySet(); destination = id; currentIndex = 0; hazardsConfirmed = false
                 val accessible = graph.route(pin, id, CampusProfile.ACCESSIBILITY_FIRST)
-                val shortest = graph.route(pin, id, CampusProfile.SHORTEST)
-                status = "${graph.facilities().first { it.id == id }.name} selected. Simulated starting pin."
-                speak("${status} Accessibility first: ${describeRoute(accessible)} Shortest: ${describeRoute(shortest)}")
+                status = CampusGuidance.instruction(accessible ?: return, 0)
+                speak("${graph.facilities().first { it.id == id }.name}. $status")
             }
             fun chooseProfile(next: CampusProfile) {
                 playing = false; profile = next; currentIndex = 0; hazardsConfirmed = false
                 val route = if (next == CampusProfile.ACCESSIBILITY_FIRST) accessibleRoute else shortestRoute
                 status = if (next == CampusProfile.SHORTEST && route?.hazards?.isNotEmpty() == true)
-                    "Shortest route has mapped ${route.hazards.joinToString()}. Confirm these warnings before simulation."
-                else "${if (next == CampusProfile.ACCESSIBILITY_FIRST) "Accessibility-first" else "Shortest"} sample route selected."
-                speak(status + " " + describeRoute(route))
+                    "Mapped ${route.hazards.joinToString()} ahead. Confirm before continuing."
+                else CampusGuidance.instruction(route ?: return, currentIndex)
+                speak(status)
             }
             fun advance() {
                 val route = selected ?: return
                 if (profile == CampusProfile.SHORTEST && route.hazards.isNotEmpty() && !hazardsConfirmed) {
-                    status = "Confirm mapped hazards before simulating the shortest route."; speak(status); playing = false; return
+                    status = "Confirm the mapped warning before continuing."; speak(status); playing = false; return
                 }
-                currentIndex = (currentIndex + 1).coerceAtMost(route.points.lastIndex)
-                status = CampusGuidance.instruction(route, currentIndex)
-                speak(status)
-                if (currentIndex == route.points.lastIndex) playing = false
+                if (segmentProgress < 1f) segmentProgress = 1f
+                else {
+                    currentIndex = (currentIndex + 1).coerceAtMost(route.points.lastIndex)
+                    segmentProgress = 0f
+                    status = CampusGuidance.instruction(route, currentIndex)
+                    if (currentIndex > 0) speak(status)
+                    if (currentIndex == route.points.lastIndex) playing = false
+                }
             }
             fun reroute() {
                 val route = selected ?: return
@@ -137,16 +142,26 @@ class CampusActivity : ComponentActivity() {
                     Triple(updated, newPin, alternative)
                 }
                 if (candidate == null) {
-                    status = "No alternative in this sample map. Simulation paused."; speak(status); return
+                    status = "No alternate route available. Paused."; speak(status); return
                 }
-                blocked = candidate.first; pin = candidate.second; currentIndex = 0; hazardsConfirmed = false
-                status = "Simulated corridor blockage. Route recalculated from the simulated pin. ${describeRoute(candidate.third)}"
-                speak(status)
+                blocked = candidate.first; pin = candidate.second; currentIndex = 0; segmentProgress = 0f; hazardsConfirmed = false
+                status = "Route changed. ${CampusGuidance.instruction(candidate.third, 0)}"
+                speak("Blocked ahead. $status")
             }
-            LaunchedEffect(playing, currentIndex, selected) {
+            LaunchedEffect(playing, currentIndex, segmentProgress, selected) {
                 if (playing && selected != null && currentIndex < selected.points.lastIndex) {
-                    delay(2200)
-                    advance()
+                    delay(1800)
+                    segmentProgress = (segmentProgress + .025f).coerceAtMost(1f)
+                    if (segmentProgress >= 1f) {
+                        currentIndex = (currentIndex + 1).coerceAtMost(selected.points.lastIndex)
+                        segmentProgress = 0f
+                        status = CampusGuidance.instruction(selected, currentIndex)
+                        if (currentIndex > 0) {
+                            val turn = status.substringBefore(" toward").substringBefore(".")
+                            if (turn != "Continue" && turn != "Continue straight") speak(status)
+                        }
+                        if (currentIndex == selected.points.lastIndex) playing = false
+                    }
                 }
             }
             LaunchedEffect(heard) {
@@ -157,10 +172,10 @@ class CampusActivity : ComponentActivity() {
                     is VoiceCommand.CampusDestination -> chooseDestination(command.id)
                     is VoiceCommand.CampusProfileChoice -> chooseProfile(command.profile)
                     VoiceCommand.CampusMap -> { status = "Sample campus map open. Position is simulated."; speak(status) }
-                    VoiceCommand.CampusConfirmHazards -> { hazardsConfirmed = true; status = "Mapped warnings confirmed for simulation only."; speak(status) }
+                    VoiceCommand.CampusConfirmHazards -> { hazardsConfirmed = true; status = "Warning confirmed."; speak(status) }
                     VoiceCommand.CampusStartSimulation, VoiceCommand.Resume -> {
                         if (selected == null) { status = "Choose a destination first."; speak(status) }
-                        else if (profile == CampusProfile.SHORTEST && selected.hazards.isNotEmpty() && !hazardsConfirmed) { status = "Confirm mapped hazards first."; speak(status) }
+                        else if (profile == CampusProfile.SHORTEST && selected.hazards.isNotEmpty() && !hazardsConfirmed) { status = "Confirm the mapped warning first."; speak(status) }
                         else { playing = true; status = CampusGuidance.instruction(selected, currentIndex); speak(status) }
                     }
                     VoiceCommand.CampusNextStep -> advance()
@@ -168,13 +183,13 @@ class CampusActivity : ComponentActivity() {
                     VoiceCommand.Pause -> { playing = false; speech.stop(); status = "Simulation paused." }
                     VoiceCommand.Repeat -> speak(status)
                     VoiceCommand.Stop, VoiceCommand.Home -> { playing = false; speech.stop(); finish() }
-                    else -> speak("Try library, restroom, accessible route, shortest route, start simulation, next step, reroute, or stop.")
+                    else -> speak("Say library, restroom, accessible route, shortest route, start, pause, repeat, reroute, or stop.")
                 }
             }
 
             AccessPathTheme {
                 Box(Modifier.fillMaxSize().background(AccessPathColors.soft)) {
-                    CampusMapCanvas(graph, pin, accessibleRoute, shortestRoute, selected, currentIndex, currentPoint, blocked, onPin = { point ->
+                    CampusMapCanvas(graph, pin, accessibleRoute, shortestRoute, selected, currentIndex, segmentProgress, currentPoint, blocked, onPin = { point ->
                         playing = false; pin = graph.snap(point, blocked); currentIndex = 0; hazardsConfirmed = false
                         status = "Starting pin placed on the demo campus map. Position is not live."
                         speak(status)
@@ -185,7 +200,7 @@ class CampusActivity : ComponentActivity() {
                             Card(Modifier.weight(1f), shape = RoundedCornerShape(18.dp), elevation = 4.dp, backgroundColor = AccessPathColors.card) {
                                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                                     Text("Campus", style = MaterialTheme.typography.h6, color = AccessPathColors.text, fontWeight = FontWeight.Bold)
-                                    Text("DEMO MAP · NO LIVE POSITION", color = AccessPathColors.primary, style = MaterialTheme.typography.caption)
+                    if (destination == null) Text("DEMO MAP · NO LIVE POSITION", color = AccessPathColors.primary, style = MaterialTheme.typography.caption)
                                 }
                             }
                             Button(onClick = { listen() }, modifier = Modifier.widthIn(min = 76.dp).heightIn(min = 52.dp)) { Text(if (listening) "Listening" else "Speak", maxLines = 1) }
@@ -213,7 +228,7 @@ class CampusActivity : ComponentActivity() {
                                 Button(onClick = { chooseDestination("restroom") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Restroom") }
                             }
                             if (destination != null && !optionsExpanded) {
-                                Text("${selected?.meters?.toInt() ?: "—"} m on demo map · ${if (profile == CampusProfile.ACCESSIBILITY_FIRST) "Accessibility-first" else "Shortest"}", color = AccessPathColors.muted)
+                                Text("${selected?.meters?.toInt() ?: "—"} m · ${if (profile == CampusProfile.ACCESSIBILITY_FIRST) "Accessible" else "Shortest"}", color = AccessPathColors.muted)
                             }
                             if (optionsExpanded) {
                             Text("Accessibility-first: ${accessibleRoute?.meters?.toInt() ?: "—"} m   •   Shortest: ${shortestRoute?.meters?.toInt() ?: "—"} m", color = AccessPathColors.muted)
@@ -222,16 +237,16 @@ class CampusActivity : ComponentActivity() {
                                 Button(onClick = { chooseProfile(CampusProfile.SHORTEST) }, modifier = Modifier.weight(1f).heightIn(min = 48.dp), colors = ButtonDefaults.buttonColors(backgroundColor = if (profile == CampusProfile.SHORTEST) AccessPathColors.warning else AccessPathColors.soft)) { Text("Shortest", color = if (profile == CampusProfile.SHORTEST) Color.White else AccessPathColors.text) }
                             }
                             if (profile == CampusProfile.SHORTEST && selected?.hazards?.isNotEmpty() == true && !hazardsConfirmed) {
-                                Text("Mapped sample warnings: ${selected.hazards.joinToString()}", color = AccessPathColors.warning, fontWeight = FontWeight.Bold)
-                                Button(onClick = { hazardsConfirmed = true; speak("Mapped warnings confirmed for simulation only.") }) { Text("Confirm mapped warnings") }
+                                Text("Caution: ${selected.hazards.joinToString()} ahead", color = AccessPathColors.warning, fontWeight = FontWeight.Bold)
+                                Button(onClick = { hazardsConfirmed = true; speak("Warning confirmed.") }) { Text("Confirm warning") }
                             }
-                            Text("${selected?.meters?.toInt() ?: "—"} sample m · ${selected?.estimatedSeconds ?: "—"} s at assumed 0.9 m/s · ${selected?.hazards?.joinToString() ?: "No mapped warnings"}", color = AccessPathColors.muted, style = MaterialTheme.typography.body2)
+                            Text(text = "${selected?.meters?.toInt() ?: "—"} m · ${selected?.estimatedSeconds ?: "—"} s · ${selected?.hazards?.joinToString() ?: "Clear on map"}", color = AccessPathColors.muted, style = MaterialTheme.typography.body2)
                             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Button(onClick = { playing = !playing }, enabled = selected != null && (profile != CampusProfile.SHORTEST || selected.hazards.isEmpty() || hazardsConfirmed), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(if (playing) "Pause" else "Simulate") }
                                 Button(onClick = { advance() }, enabled = selected != null, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Next") }
                                 Button(onClick = { reroute() }, enabled = selected != null, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Reroute") }
                             }
-                            Text("Demo route preview. No live indoor position or verified walking guidance.", color = AccessPathColors.muted, style = MaterialTheme.typography.caption)
+                            Text(text = "Campus demo · indoor location unavailable", color = AccessPathColors.muted, style = MaterialTheme.typography.caption)
                             }
                         }
                     }
@@ -245,21 +260,24 @@ class CampusActivity : ComponentActivity() {
 }
 
 @Composable private fun CampusMapCanvas(graph: CampusGraph, pin: CampusPin, accessible: CampusRoute?, shortest: CampusRoute?, selected: CampusRoute?, currentIndex: Int,
-                                         current: CampusPoint, blocked: Set<String>, onPin: (CampusPoint) -> Unit, modifier: Modifier = Modifier) {
+                                         segmentProgress: Float, current: CampusPoint, blocked: Set<String>, onPin: (CampusPoint) -> Unit, modifier: Modifier = Modifier) {
     val pack = graph.pack()
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
-    val animatedX by animateFloatAsState(current.x.toFloat(), animationSpec = tween(2000, easing = LinearEasing), label = "simulated-x")
-    val animatedY by animateFloatAsState(current.y.toFloat(), animationSpec = tween(2000, easing = LinearEasing), label = "simulated-y")
     val next = selected?.points?.getOrNull(currentIndex + 1)?.point
     val targetHeading = if (next == null) 0f else kotlin.math.atan2((current.x - next.x).toFloat(), (current.y - next.y).toFloat())
     val heading by animateFloatAsState(targetHeading, animationSpec = tween(650), label = "camera-heading")
+    val segmentEnd = next ?: current
+    val demoPosition = CampusPoint(current.x + (segmentEnd.x - current.x) * segmentProgress,
+        current.y + (segmentEnd.y - current.y) * segmentProgress)
+    val followX by animateFloatAsState(demoPosition.x.toFloat(), animationSpec = tween(1700, easing = LinearEasing), label = "camera-follow-x")
+    val followY by animateFloatAsState(demoPosition.y.toFloat(), animationSpec = tween(1700, easing = LinearEasing), label = "camera-follow-y")
+    val focus = CampusProjection(pack.width, pack.height, heading.toDouble()).project(CampusPoint(followX.toDouble(), followY.toDouble()))
     Canvas(modifier.background(AccessPathColors.soft, RoundedCornerShape(24.dp))
         .pointerInput(pack, zoom, pan) { detectTransformGestures { _, drag, scale, _ -> zoom = (zoom * scale).coerceIn(1f, 3f); pan += drag } }
-        .pointerInput(pack, zoom, pan, animatedX, animatedY, heading) { detectTapGestures { tap ->
+        .pointerInput(pack, zoom, pan, followX, followY, heading) { detectTapGestures { tap ->
             val projection = CampusProjection(pack.width, pack.height, heading.toDouble())
             val used = size.width / pack.width.toFloat() * zoom
-            val focus = projection.project(CampusPoint(animatedX.toDouble(), animatedY.toDouble()))
             val ox = size.width / 2f - focus.x.toFloat() * used + pan.x
             val oy = size.height * .58f - focus.y.toFloat() * used + pan.y
             val nodes = pack.nodes.associateBy { it.id }
@@ -277,7 +295,7 @@ class CampusActivity : ComponentActivity() {
         } }) {
         val projection = CampusProjection(pack.width, pack.height, heading.toDouble())
         val used = size.width / pack.width.toFloat() * zoom
-        val focus = projection.project(CampusPoint(animatedX.toDouble(), animatedY.toDouble()))
+        val focus = projection.project(CampusPoint(followX.toDouble(), followY.toDouble()))
         val ox = size.width / 2f - focus.x.toFloat() * used + pan.x
         val oy = size.height * .58f - focus.y.toFloat() * used + pan.y
         fun p(point: CampusPoint, z: Double = 0.0): Offset {
@@ -326,8 +344,10 @@ class CampusActivity : ComponentActivity() {
         }
         drawCircle(AccessPathColors.card, 11.dp.toPx(), p(pin.point))
         drawCircle(AccessPathColors.primary, 8.dp.toPx(), p(pin.point))
-        drawCircle(AccessPathColors.text, 13.dp.toPx(), p(CampusPoint(animatedX.toDouble(), animatedY.toDouble())))
-        drawCircle(AccessPathColors.highlight, 9.dp.toPx(), p(CampusPoint(animatedX.toDouble(), animatedY.toDouble())))
+        val marker = CampusPoint(current.x + (next?.x?.minus(current.x) ?: 0.0) * segmentProgress,
+            current.y + (next?.y?.minus(current.y) ?: 0.0) * segmentProgress)
+        drawCircle(AccessPathColors.text, 16.dp.toPx(), p(marker))
+        drawCircle(AccessPathColors.highlight, 11.dp.toPx(), p(marker))
         pack.nodes.filter { it.facility != null }.forEach { node -> drawCircle(AccessPathColors.card, 7.dp.toPx(), p(node.point)); drawCircle(AccessPathColors.secondary, 4.dp.toPx(), p(node.point)) }
     }
 }
