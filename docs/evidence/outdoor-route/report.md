@@ -1,6 +1,6 @@
 # Outdoor route integration — 2026-12-21
 
-Module: review navigation slice. Objective: discover actual mapped facilities and obtain a pedestrian route through the free openrouteservice Standard API, while keeping the API key on the computer and refusing route requests without a fresh, usable phone position.
+Module: review navigation slice; implementation commit `96cee3c` on `feat/review-mvp`. Objective: discover actual mapped facilities and obtain a pedestrian route through the free openrouteservice Standard API, while keeping the API key on the computer and refusing route requests without a fresh, usable phone position.
 
 Decisions: the user approved one free-tier ORS test using current phone coordinates and a selected destination. `ACCESSPATH_ORS_API_KEY` is present in the Windows user environment; its value was not read into a log or APK. The app stores a separate outdoor location-sharing preference, initially off. The local proxy uses the current HeiGIT API endpoints for POIs and `foot-walking` GeoJSON directions. The app rejects positions older than 15 seconds or worse than 50 m accuracy before sending coordinates. Facilities come from OpenStreetMap group 160; the app does not assert verified accessibility. It displays ORS route geometry and planned steps, but does not speak live turns or claim safe mobility guidance.
 
