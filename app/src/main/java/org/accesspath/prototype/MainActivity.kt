@@ -4,6 +4,11 @@ import android.content.Intent
 import android.Manifest
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
 import android.location.Location
 import android.os.SystemClock
 import android.os.Bundle
@@ -50,6 +55,9 @@ class MainActivity : ComponentActivity() {
     private var outdoorStatus by mutableStateOf("Outdoor routing has not started")
     private var outdoorPlaces by mutableStateOf<List<OutdoorPlace>>(emptyList())
     private var outdoorRoute by mutableStateOf<OutdoorRoute?>(null)
+    private var outdoorFix by mutableStateOf<Location?>(null)
+    private val fusedLocation by lazy { LocationServices.getFusedLocationProviderClient(this) }
+    private var outdoorLocationCallback: LocationCallback? = null
     private var outdoorDestination by mutableStateOf<OutdoorPlace?>(null)
     private val outdoorExecutor = Executors.newSingleThreadExecutor()
     private var outdoorRequestId = 0
@@ -73,6 +81,22 @@ class MainActivity : ComponentActivity() {
 
     @Suppress("MissingPermission")
     private fun readCurrentLocation(onUsable: ((Location) -> Unit)? = null) {
+        locationStatus = "Finding current position…"
+        LocationServices.getFusedLocationProviderClient(this)
+            .getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+            .addOnSuccessListener { fix ->
+                val age = fix?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1_000_000 }
+                locationStatus = if (fix == null || !fix.hasAccuracy() || age == null) "No current location fix. Route guidance paused."
+                    else LocationQuality.message(age, fix.accuracy)
+                if (speechReady) speech.speak(locationStatus, TextToSpeech.QUEUE_FLUSH, null, "location-status")
+                if (fix != null && fix.hasAccuracy() && age != null && LocationQuality.usable(age, fix.accuracy)) onUsable?.invoke(fix)
+                else if (onUsable != null) outdoorStatus = locationStatus
+            }
+            .addOnFailureListener { locationStatus = "No current location fix. Route guidance paused."; if (onUsable != null) outdoorStatus = locationStatus }
+    }
+
+    @Suppress("unused", "MissingPermission")
+    private fun readCurrentLocationLegacy(onUsable: ((Location) -> Unit)? = null) {
         val manager = getSystemService(LOCATION_SERVICE) as LocationManager
         val gps = manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
         val network = manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
@@ -143,7 +167,7 @@ class MainActivity : ComponentActivity() {
             outdoorStatus = "Enable outdoor location sharing in Settings before routing."; return
         }
         outdoorDestination = place
-        outdoorRoute = null
+        stopOutdoorTracking(); outdoorRoute = null
         outdoorStatus = "Checking location quality…"
         requestCurrentLocation { fix ->
             if (requestId != outdoorRequestId) return@requestCurrentLocation
@@ -155,12 +179,39 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     if (requestId == outdoorRequestId) {
                         outdoorRoute = route
+                        if (route != null) startOutdoorTracking()
                         outdoorStatus = if (route == null) "Mapped route unavailable. Guidance paused."
                         else "Route plan to ${place.name}. Position and accessibility are unverified; stop and assess before moving."
                     }
                 }
             }
         }
+    }
+
+    @Suppress("MissingPermission")
+    private fun startOutdoorTracking() {
+        stopOutdoorTracking()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
+        val callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                result.locations.forEach { fix ->
+                    val ageMs = (SystemClock.elapsedRealtimeNanos() - fix.elapsedRealtimeNanos) / 1_000_000
+                    if (!fix.hasAccuracy()) return@forEach
+                    val previous = outdoorFix
+                    if (!OutdoorFixFilter.accept(ageMs, fix.accuracy, previous?.let { fix.distanceTo(it) })) return@forEach
+                    outdoorFix = fix
+                }
+            }
+        }
+        outdoorLocationCallback = callback
+        fusedLocation.requestLocationUpdates(LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000L)
+            .setMinUpdateIntervalMillis(1000L).build(), callback, mainLooper)
+    }
+
+    private fun stopOutdoorTracking() {
+        outdoorLocationCallback?.let { fusedLocation.removeLocationUpdates(it) }
+        outdoorLocationCallback = null
+        outdoorFix = null
     }
 
     private fun listen(language: String) {
@@ -250,7 +301,7 @@ class MainActivity : ComponentActivity() {
                         }
                         is VoiceCommand.ConfirmCheckpoint -> { navigation = navigation.confirmNode(command.node); screen = "navigate"; speak(navigation.spokenSummary()) }
                         VoiceCommand.Repeat -> if (screen == "navigate") speak(navigation.spokenSummary()) else if (screen == "outdoor") speak(outdoorStatus) else if (lastSpoken.isNotBlank()) speak(lastSpoken)
-                        VoiceCommand.Stop -> { speech.stop(); ++outdoorRequestId; outdoorRoute = null; navigation = navigation.stop(); screen = "home"; speechStatus = "Guidance stopped" }
+                        VoiceCommand.Stop -> { speech.stop(); ++outdoorRequestId; stopOutdoorTracking(); outdoorRoute = null; navigation = navigation.stop(); screen = "home"; speechStatus = "Guidance stopped" }
                         VoiceCommand.Home -> screen = "home"
                         VoiceCommand.Tamil -> { language = "ta"; settings.edit().putString("language", language).apply(); speak("தமிழ் தேர்ந்தெடுக்கப்பட்டது") }
                         VoiceCommand.English -> { language = "en"; settings.edit().putString("language", language).apply(); speak("English selected") }
@@ -349,12 +400,12 @@ class MainActivity : ComponentActivity() {
                                 }
                                 outdoorRoute?.let { route ->
                                     Text("${outdoorDestination?.name ?: "Destination"} • ${route.distanceMeters.toInt()} mapped metres", style = MaterialTheme.typography.h6)
-                                    OutdoorMap(route)
+                                    OutdoorMap(route, outdoorFix)
                                     Text("Planned turns. Live turn guidance is paused until positioning is validated.", color = AccessPathColors.muted)
                                     route.steps.take(5).forEach { step -> Text(step, color = ink) }
                                     Text("© openrouteservice by HeiGIT • OpenStreetMap contributors", color = AccessPathColors.muted)
                                 }
-                                Button(onClick = { speech.stop(); ++outdoorRequestId; outdoorRoute = null; outdoorStatus = "Guidance stopped" }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Stop") }
+                                Button(onClick = { speech.stop(); ++outdoorRequestId; stopOutdoorTracking(); outdoorRoute = null; outdoorStatus = "Guidance stopped" }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Stop") }
                             }
                             "assistant" -> {
                                 Text(label("AI assistant", "AI உதவியாளர்"), style = MaterialTheme.typography.h5)
@@ -421,7 +472,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStop() { speech.stop(); super.onStop() }
+    override fun onStart() { super.onStart(); if (outdoorRoute != null) startOutdoorTracking() }
+    override fun onStop() { stopOutdoorTracking(); speech.stop(); super.onStop() }
     override fun onDestroy() { outdoorExecutor.shutdownNow(); speech.stop(); speech.shutdown(); super.onDestroy() }
 }
 
@@ -459,7 +511,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable private fun OutdoorMap(route: OutdoorRoute) {
+@Composable private fun OutdoorMap(route: OutdoorRoute, fix: Location?) {
     Canvas(Modifier.fillMaxWidth().height(250.dp).background(AccessPathColors.soft, RoundedCornerShape(18.dp)).padding(20.dp)) {
         val minLon = route.points.minOf { it.longitude }
         val maxLon = route.points.maxOf { it.longitude }
@@ -474,5 +526,13 @@ class MainActivity : ComponentActivity() {
             if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
         drawPath(path, AccessPathColors.primary, style = Stroke(width = 8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        if (fix != null) {
+            val x = (((fix.longitude - minLon) / dx) * size.width).toFloat()
+            val y = (((maxLat - fix.latitude) / dy) * size.height).toFloat()
+            if (x in 0f..size.width && y in 0f..size.height) {
+                drawCircle(AccessPathColors.card, 13.dp.toPx(), Offset(x, y))
+                drawCircle(AccessPathColors.highlight, 9.dp.toPx(), Offset(x, y))
+            }
+        }
     }
 }

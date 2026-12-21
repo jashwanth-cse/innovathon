@@ -9,6 +9,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -26,6 +28,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
@@ -171,7 +174,7 @@ class CampusActivity : ComponentActivity() {
 
             AccessPathTheme {
                 Box(Modifier.fillMaxSize().background(AccessPathColors.soft)) {
-                    CampusMapCanvas(graph, pin, accessibleRoute, shortestRoute, selected, currentPoint, blocked, onPin = { point ->
+                    CampusMapCanvas(graph, pin, accessibleRoute, shortestRoute, selected, currentIndex, currentPoint, blocked, onPin = { point ->
                         playing = false; pin = graph.snap(point, blocked); currentIndex = 0; hazardsConfirmed = false
                         status = "Starting pin placed on the demo campus map. Position is not live."
                         speak(status)
@@ -241,39 +244,68 @@ class CampusActivity : ComponentActivity() {
     override fun onDestroy() { speech.stop(); speech.shutdown(); super.onDestroy() }
 }
 
-@Composable private fun CampusMapCanvas(graph: CampusGraph, pin: CampusPin, accessible: CampusRoute?, shortest: CampusRoute?, selected: CampusRoute?,
+@Composable private fun CampusMapCanvas(graph: CampusGraph, pin: CampusPin, accessible: CampusRoute?, shortest: CampusRoute?, selected: CampusRoute?, currentIndex: Int,
                                          current: CampusPoint, blocked: Set<String>, onPin: (CampusPoint) -> Unit, modifier: Modifier = Modifier) {
     val pack = graph.pack()
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
-    val animatedX by animateFloatAsState(current.x.toFloat(), label = "simulated-x")
-    val animatedY by animateFloatAsState(current.y.toFloat(), label = "simulated-y")
+    val animatedX by animateFloatAsState(current.x.toFloat(), animationSpec = tween(2000, easing = LinearEasing), label = "simulated-x")
+    val animatedY by animateFloatAsState(current.y.toFloat(), animationSpec = tween(2000, easing = LinearEasing), label = "simulated-y")
+    val next = selected?.points?.getOrNull(currentIndex + 1)?.point
+    val targetHeading = if (next == null) 0f else kotlin.math.atan2((current.x - next.x).toFloat(), (current.y - next.y).toFloat())
+    val heading by animateFloatAsState(targetHeading, animationSpec = tween(650), label = "camera-heading")
     Canvas(modifier.background(AccessPathColors.soft, RoundedCornerShape(24.dp))
         .pointerInput(pack, zoom, pan) { detectTransformGestures { _, drag, scale, _ -> zoom = (zoom * scale).coerceIn(1f, 3f); pan += drag } }
-        .pointerInput(pack, zoom, pan) { detectTapGestures { tap ->
-            val base = minOf(size.width / pack.width.toFloat(), size.height / pack.height.toFloat())
-            val used = base * zoom
-            val ox = (size.width - pack.width.toFloat() * used) / 2f + pan.x
-            val oy = (size.height - pack.height.toFloat() * used) / 2f + pan.y
-            onPin(CampusPoint(((tap.x - ox) / used).toDouble(), ((tap.y - oy) / used).toDouble()))
+        .pointerInput(pack, zoom, pan, animatedX, animatedY, heading) { detectTapGestures { tap ->
+            val projection = CampusProjection(pack.width, pack.height, heading.toDouble())
+            val used = size.width / pack.width.toFloat() * zoom
+            val focus = projection.project(CampusPoint(animatedX.toDouble(), animatedY.toDouble()))
+            val ox = size.width / 2f - focus.x.toFloat() * used + pan.x
+            val oy = size.height * .58f - focus.y.toFloat() * used + pan.y
+            val nodes = pack.nodes.associateBy { it.id }
+            val nearest = pack.edges.flatMap { edge -> (0..20).map { step ->
+                val a = nodes.getValue(edge.from).point; val b = nodes.getValue(edge.to).point
+                val t = step / 20.0
+                CampusPoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+            } }.minByOrNull { point ->
+                val projected = projection.project(point)
+                val dx = ox + projected.x * used - tap.x
+                val dy = oy + projected.y * used - tap.y
+                dx * dx + dy * dy
+            }
+            nearest?.let(onPin)
         } }) {
-        val base = minOf(size.width / pack.width.toFloat(), size.height / pack.height.toFloat())
-        val used = base * zoom
-        val ox = (size.width - pack.width.toFloat() * used) / 2f + pan.x
-        val oy = (size.height - pack.height.toFloat() * used) / 2f + pan.y
-        fun p(point: CampusPoint) = Offset(ox + point.x.toFloat() * used, oy + point.y.toFloat() * used)
+        val projection = CampusProjection(pack.width, pack.height, heading.toDouble())
+        val used = size.width / pack.width.toFloat() * zoom
+        val focus = projection.project(CampusPoint(animatedX.toDouble(), animatedY.toDouble()))
+        val ox = size.width / 2f - focus.x.toFloat() * used + pan.x
+        val oy = size.height * .58f - focus.y.toFloat() * used + pan.y
+        fun p(point: CampusPoint, z: Double = 0.0): Offset {
+            val projected = projection.project(point, z)
+            return Offset(ox + projected.x.toFloat() * used, oy + projected.y.toFloat() * used)
+        }
+        fun polygon(points: List<Offset>): Path = Path().apply {
+            moveTo(points.first().x, points.first().y)
+            points.drop(1).forEach { lineTo(it.x, it.y) }
+            close()
+        }
         pack.rooms.forEach { room ->
-            val topLeft = p(CampusPoint(room.x, room.y))
-            drawRoundRect(AccessPathColors.card, topLeft, Size((room.width * used).toFloat(), (room.height * used).toFloat()), CornerRadius(14f))
-            drawRoundRect(AccessPathColors.secondary, topLeft, Size((room.width * used).toFloat(), (room.height * used).toFloat()), CornerRadius(14f), style = Stroke(2.dp.toPx()))
+            val corners = listOf(CampusPoint(room.x, room.y), CampusPoint(room.x + room.width, room.y),
+                CampusPoint(room.x + room.width, room.y + room.height), CampusPoint(room.x, room.y + room.height))
+            val floor = corners.map { p(it) }
+            val roof = corners.map { p(it, 2.8) }
+            drawPath(polygon(listOf(floor[2], floor[3], roof[3], roof[2])), AccessPathColors.secondary.copy(alpha = .55f))
+            drawPath(polygon(listOf(floor[1], floor[2], roof[2], roof[1])), AccessPathColors.primary.copy(alpha = .36f))
+            drawPath(polygon(roof), AccessPathColors.card)
+            drawPath(polygon(roof), AccessPathColors.secondary, style = Stroke(2.dp.toPx()))
             val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 color = android.graphics.Color.rgb(22, 78, 99)
                 textSize = 7.dp.toPx()
                 textAlign = android.graphics.Paint.Align.CENTER
                 typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
             }
-            drawContext.canvas.nativeCanvas.drawText(room.label, topLeft.x + room.width.toFloat() * used / 2f,
-                topLeft.y + room.height.toFloat() * used / 2f, labelPaint)
+            val labelAt = p(CampusPoint(room.x + room.width / 2, room.y + room.height / 2), 2.8)
+            drawContext.canvas.nativeCanvas.drawText(room.label, labelAt.x, labelAt.y, labelPaint)
         }
         val nodeById = pack.nodes.associateBy { it.id }
         pack.edges.forEach { edge ->
