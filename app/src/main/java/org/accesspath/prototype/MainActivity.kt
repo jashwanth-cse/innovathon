@@ -1,6 +1,7 @@
 package org.accesspath.prototype
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +32,11 @@ class MainActivity : ComponentActivity() {
                     Button(onClick = { event = FakeEvent.sample }) { Text("Show sample event") }
                     Text(event, style = MaterialTheme.typography.body1)
                     Button(onClick = { event = FakeEvent.initial }) { Text("Reset sample event") }
+                    if (BuildConfig.DEBUG) {
+                        Button(onClick = {
+                            startActivity(Intent().setClassName(this@MainActivity, "org.accesspath.prototype.VisionHarnessActivity"))
+                        }) { Text("Open M01 vision harness") }
+                    }
                 }
             }
         }
