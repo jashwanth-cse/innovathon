@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
     private var outdoorRequestId = 0
     private var pendingLocationAction: ((Location) -> Unit)? = null
     private val settings by lazy { getSharedPreferences("accesspath_preferences", MODE_PRIVATE) }
+    private val deviceApi by lazy { DeviceApi(this) }
     private val voiceLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         listening = false
         heardCommand = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
@@ -123,18 +125,6 @@ class MainActivity : ComponentActivity() {
         } else fetch(LocationManager.NETWORK_PROVIDER, ::report)
     }
 
-    private fun postOutdoor(path: String, request: JSONObject): String {
-        val connection = (URL("http://127.0.0.1:8765$path").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"; doOutput = true; connectTimeout = 4000; readTimeout = 20000
-            setRequestProperty("Content-Type", "application/json")
-        }
-        return try {
-            connection.outputStream.use { it.write(request.toString().toByteArray()) }
-            if (connection.responseCode !in 200..299) throw IllegalStateException("Route service unavailable")
-            connection.inputStream.bufferedReader().use { it.readText() }
-        } finally { connection.disconnect() }
-    }
-
     private fun discoverOutdoorPlaces() {
         val requestId = ++outdoorRequestId
         if (!settings.getBoolean("outdoor_location_consent", false)) {
@@ -146,7 +136,7 @@ class MainActivity : ComponentActivity() {
             outdoorStatus = "Looking for mapped facilities nearby…"
             val origin = org.json.JSONArray().put(fix.longitude).put(fix.latitude)
             outdoorExecutor.execute {
-                val places = try { OutdoorRouteParser.places(postOutdoor("/outdoor/discover", JSONObject().put("origin", origin).put("category", "facilities"))) } catch (_: Exception) { null }
+                val places = try { OutdoorRouteParser.places(deviceApi.discover(origin)) } catch (_: Exception) { null }
                 runOnUiThread {
                     if (requestId == outdoorRequestId) {
                         outdoorPlaces = places ?: emptyList()
@@ -175,7 +165,7 @@ class MainActivity : ComponentActivity() {
             val origin = org.json.JSONArray().put(fix.longitude).put(fix.latitude)
             val destination = org.json.JSONArray().put(place.point.longitude).put(place.point.latitude)
             outdoorExecutor.execute {
-                val route = try { OutdoorRouteParser.route(postOutdoor("/outdoor/route", JSONObject().put("origin", origin).put("destination", destination))) } catch (_: Exception) { null }
+                val route = try { OutdoorRouteParser.route(deviceApi.route(origin, destination)) } catch (_: Exception) { null }
                 runOnUiThread {
                     if (requestId == outdoorRequestId) {
                         outdoorRoute = route
@@ -244,7 +234,10 @@ class MainActivity : ComponentActivity() {
             var cloudConsent by remember { mutableStateOf(settings.getBoolean("cloud_vision_consent", false)) }
             var outdoorConsent by remember { mutableStateOf(settings.getBoolean("outdoor_location_consent", false)) }
             var aiPrompt by remember { mutableStateOf("") }
-            var aiResponse by remember { mutableStateOf("Text-only AI demo requires the local proxy on your computer.") }
+            var aiResponse by remember { mutableStateOf("Enter a Gemini key in Settings to use AI.") }
+            var geminiKeyInput by remember { mutableStateOf("") }
+            var orsKeyInput by remember { mutableStateOf("") }
+            var keyStatus by remember { mutableStateOf("") }
             var aiBusy by remember { mutableStateOf(false) }
             var lastSpoken by remember { mutableStateOf("") }
             val isTamil = language == "ta"
@@ -333,7 +326,7 @@ class MainActivity : ComponentActivity() {
                                     Text("Allow cloud camera descriptions", modifier = Modifier.weight(1f))
                                     Switch(checked = cloudConsent, onCheckedChange = { cloudConsent = it; settings.edit().putBoolean("cloud_vision_consent", it).apply() })
                                 }
-                                Text("When enabled, sampled camera images are sent to Gemini through your computer while Explore or Find is active.", color = AccessPathColors.muted)
+                                Text("When enabled, sampled camera images are sent directly to Gemini while Explore or Find is active.", color = AccessPathColors.muted)
                                 PrimaryAction(label("Continue", "தொடரவும்"), label("Open home", "முகப்பைத் திறக்கவும்")) {
                                     welcomed = true; settings.edit().putBoolean("welcomed", true).apply(); screen = "home"
                                 }
@@ -417,21 +410,8 @@ class MainActivity : ComponentActivity() {
                                         aiResponse = "Connecting…"
                                         val question = aiPrompt
                                         Thread {
-                                            val answer = try {
-                                                val connection = (URL("http://127.0.0.1:8765/ask").openConnection() as HttpURLConnection).apply {
-                                                    requestMethod = "POST"
-                                                    connectTimeout = 5000
-                                                    readTimeout = 20000
-                                                    doOutput = true
-                                                    setRequestProperty("Content-Type", "application/json")
-                                                }
-                                                try {
-                                                    connection.outputStream.use { it.write(JSONObject().put("prompt", question).toString().toByteArray()) }
-                                                    val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
-                                                    val body = stream.bufferedReader().use { it.readText() }
-                                                    if (connection.responseCode in 200..299) JSONObject(body).optString("answer", "Answer unavailable. Please try again.") else "Answer unavailable. Please try again."
-                                                } finally { connection.disconnect() }
-                                            } catch (_: Exception) { "Answer unavailable. Please try again later." }
+                                            val answer = try { deviceApi.ask(question) }
+                                                catch (_: Exception) { "No current answer. Check your key or connection and try again." }
                                             runOnUiThread { aiResponse = answer; aiBusy = false }
                                         }.start()
                                     }
@@ -441,6 +421,22 @@ class MainActivity : ComponentActivity() {
                             }
                             "settings" -> {
                                 Text(label("Settings", "அமைப்புகள்"), style = MaterialTheme.typography.h5)
+                                Text("API keys stay encrypted on this phone. Camera frames go directly to Gemini only after camera consent; location goes to openrouteservice only after location consent.")
+                                OutlinedTextField(value = geminiKeyInput, onValueChange = { geminiKeyInput = it.take(256) },
+                                    label = { Text(if (deviceApi.hasKey("gemini")) "Replace Gemini key" else "Gemini API key") },
+                                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                                Button(onClick = {
+                                    keyStatus = try { deviceApi.saveKey("gemini", geminiKeyInput); geminiKeyInput = ""; "Gemini key saved on device." }
+                                        catch (_: Exception) { "Key could not be saved." }
+                                }, enabled = geminiKeyInput.isNotBlank()) { Text("Save Gemini key") }
+                                OutlinedTextField(value = orsKeyInput, onValueChange = { orsKeyInput = it.take(256) },
+                                    label = { Text(if (deviceApi.hasKey("ors")) "Replace outdoor route key" else "Outdoor route API key") },
+                                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                                Button(onClick = {
+                                    keyStatus = try { deviceApi.saveKey("ors", orsKeyInput); orsKeyInput = ""; "Outdoor route key saved on device." }
+                                        catch (_: Exception) { "Key could not be saved." }
+                                }, enabled = orsKeyInput.isNotBlank()) { Text("Save outdoor route key") }
+                                if (keyStatus.isNotBlank()) Text(keyStatus)
                                 PrimaryAction("English", "Select English") { language = "en"; settings.edit().putString("language", language).apply() }
                                 PrimaryAction("தமிழ்", "தமிழைத் தேர்ந்தெடுக்கவும்") { language = "ta"; settings.edit().putString("language", language).apply() }
                                 PrimaryAction(if (slowSpeech) "Speech speed: slow" else "Speech speed: normal", "Change speech speed") { slowSpeech = !slowSpeech; settings.edit().putBoolean("slow_speech", slowSpeech).apply() }
@@ -453,8 +449,8 @@ class MainActivity : ComponentActivity() {
                                     Text("Outdoor facility search and routes", modifier = Modifier.weight(1f))
                                     Switch(checked = outdoorConsent, onCheckedChange = { outdoorConsent = it; settings.edit().putBoolean("outdoor_location_consent", it).apply() })
                                 }
-                                Text("When enabled, AccessPath sends your current coordinates and selected destination to openrouteservice through your computer. Requires a usable location fix.", color = AccessPathColors.muted)
-                                Text("Text AI and consented camera descriptions use the local computer proxy. Device speech recognition may use its own network service. Basic camera labels are processed on-device.")
+                                Text("Outdoor requests go directly to openrouteservice after consent and a usable location fix.", color = AccessPathColors.muted)
+                                Text("Consented camera descriptions and text questions go directly to Gemini. Device speech recognition may use its own network service.")
                                 Text("This prototype cannot confirm a clear path, exact distance, or your indoor position. It does not replace a cane or guide dog.")
                                 if (BuildConfig.DEBUG) Button(onClick = { screen = "lab" }) { Text("Developer test lab") }
                             }

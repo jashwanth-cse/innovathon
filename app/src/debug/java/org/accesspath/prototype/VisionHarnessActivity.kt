@@ -17,7 +17,6 @@ import android.os.Bundle
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
-import android.util.Base64
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
@@ -57,8 +56,6 @@ import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 import java.util.concurrent.Executors
-import java.net.HttpURLConnection
-import java.net.URL
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
@@ -67,17 +64,16 @@ import org.json.JSONObject
 class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
     private val executor = Executors.newSingleThreadExecutor()
     private val cloudExecutor = Executors.newSingleThreadExecutor()
+    private val deviceApi by lazy { DeviceApi(this) }
     private lateinit var voice: TextToSpeech
     private var cloudEnabled by mutableStateOf(false)
     private val cloudBusy = AtomicBoolean(false)
     @Volatile private var lastCloudAt = 0L
+    @Volatile private var cloudSlow = false
     private var lastAnnouncement = ""
     private var lastAnnouncementAt = 0L
-    private var lastCloudErrorAt = 0L
     @Volatile private var lastCloudSpeechFrameAt = 0L
     private var cloudObservation by mutableStateOf("Cloud vision off")
-    @Volatile private var cloudHealthy = false
-    private var lastLocalAnnouncementAt = 0L
     private val autoTorch = AutoTorchController()
     @Volatile private var torchPending = false
     private var consumer = false
@@ -196,7 +192,7 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                     Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                     Text(message)
                     Text("Target: $target")
-                    Button(onClick = { cloudEnabled = !cloudEnabled; cloudObservation = if (cloudEnabled) "Cloud vision on: sampled camera frames leave this phone for Gemini through the local computer proxy." else "Cloud vision off" }) {
+                    Button(onClick = { cloudEnabled = !cloudEnabled; cloudObservation = if (cloudEnabled) "Cloud vision on: sampled images go directly to Gemini." else "Cloud vision off" }) {
                         Text(if (cloudEnabled) "Stop cloud vision" else "Enable cloud vision (sends sampled images)")
                     }
                     Text(cloudObservation)
@@ -347,7 +343,6 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                                         frameWidth = bitmap.width
                                         frameHeight = bitmap.height
                                         detections = values
-                                        if (consumer && cloudEnabled && !cloudHealthy && cameraQualityIssue == null) announceLocalObservation(values, now)
                                         measuredFrames += 1
                                         lastInferenceMs = now - started
                                         if (firstFrameMs == 0L) firstFrameMs = now
@@ -404,7 +399,6 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
         torchOn = false
         torchPending = false
         autoTorch.reset()
-        cloudHealthy = false
         cameraQualityIssue = null
         detector?.close()
         detector = null
@@ -433,34 +427,29 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
         }, ContextCompat.getMainExecutor(this))
     }
 
-    private fun announceLocalObservation(values: List<VisionDetection>, now: Long) {
-        val visible = VisionLogic.visible(values, target, now)
-        val best = visible.maxByOrNull { it.confidence } ?: return
-        val phrase = "Possible ${best.label} ${VisionLogic.horizontalPosition(best.box)}."
-        cloudObservation = phrase
-        if (phrase != lastAnnouncement && now - lastLocalAnnouncementAt >= 6_000L) {
-            voice.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "local-observation")
-            lastAnnouncement = phrase
-            lastLocalAnnouncementAt = now
-        }
-    }
     private fun maybeSendCloudFrame(bitmap: Bitmap) {
         val now = SystemClock.uptimeMillis()
         if (!cloudEnabled || now - lastCloudAt < 5000L || !cloudBusy.compareAndSet(false, true)) return
         lastCloudAt = now
+        if (!deviceApi.hasKey("gemini")) {
+            cloudBusy.set(false)
+            lastCloudAt = now + 30_000L
+            runOnUiThread { cloudObservation = "Add a Gemini key in Settings to enable descriptions." }
+            return
+        }
         val sampledTarget = target
         val frame = try { bitmap.copy(Bitmap.Config.ARGB_8888, false) } catch (_: Exception) { null }
         if (frame == null) { cloudBusy.set(false); return }
         cloudExecutor.execute {
             val observation = try {
                 val maxEdge = maxOf(frame.width, frame.height)
-                val scale = minOf(1f, 1280f / maxEdge)
+                val scale = minOf(1f, (if (cloudSlow) 720f else 1280f) / maxEdge)
                 val sample = if (scale == 1f) frame else Bitmap.createScaledBitmap(frame, (frame.width * scale).toInt().coerceAtLeast(1), (frame.height * scale).toInt().coerceAtLeast(1), true)
-                var bytes = try { ByteArrayOutputStream().use { stream -> sample.compress(Bitmap.CompressFormat.JPEG, 88, stream); stream.toByteArray() } }
+                var bytes = try { ByteArrayOutputStream().use { stream -> sample.compress(Bitmap.CompressFormat.JPEG, if (cloudSlow) 85 else 88, stream); stream.toByteArray() } }
                     finally { if (sample !== frame) sample.recycle() }
                 var sentWidth = (frame.width * scale).toInt()
                 var sentHeight = (frame.height * scale).toInt()
-                var sentQuality = 88
+                var sentQuality = if (cloudSlow) 85 else 88
                 if (bytes.size > 900_000) {
                     val smallerScale = minOf(1f, 960f / maxEdge)
                     val smaller = Bitmap.createScaledBitmap(frame, (frame.width * smallerScale).toInt().coerceAtLeast(1), (frame.height * smallerScale).toInt().coerceAtLeast(1), true)
@@ -472,35 +461,22 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                 }
                 Log.i("AccessPathCloud", "jpegWidth=$sentWidth jpegHeight=$sentHeight jpegBytes=${bytes.size} quality=$sentQuality")
                 if (bytes.size > 900_000) throw IllegalStateException("Image too large")
-                val connection = (URL("http://127.0.0.1:8765/vision").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"; doOutput = true; connectTimeout = 4000; readTimeout = 15000
-                    setRequestProperty("Content-Type", "application/json")
-                }
-                try {
-                    val request = JSONObject().put("target", sampledTarget).put("image", Base64.encodeToString(bytes, Base64.NO_WRAP))
-                    connection.outputStream.use { it.write(request.toString().toByteArray()) }
-                    if (connection.responseCode !in 200..299) throw IllegalStateException("Cloud HTTP ${connection.responseCode}")
-                    JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                } finally { connection.disconnect() }
+                JSONObject().put("speech", deviceApi.describe(bytes, sampledTarget))
             } catch (error: Exception) {
+                if (error is ApiHttpException && error.statusCode == 429) lastCloudAt = SystemClock.uptimeMillis() + 30_000L
                 Log.w("AccessPathCloud", "visionRequestFailed=${error.javaClass.simpleName}")
                 null
             } finally { frame.recycle() }
             runOnUiThread {
                 cloudBusy.set(false)
                 val elapsed = SystemClock.uptimeMillis() - now
-                Log.i("AccessPathCloud", "visionResponseMs=$elapsed accepted=${elapsed < 10000L && running && cloudEnabled}")
-                if (running && cloudEnabled && elapsed < 10000L) {
+                cloudSlow = elapsed > 8_000L
+                Log.i("AccessPathCloud", "visionResponseMs=$elapsed accepted=${elapsed < 12000L && running && cloudEnabled}")
+                if (running && cloudEnabled && elapsed < 12000L) {
                     val spoken = observation?.optString("speech")?.takeIf { it.isNotBlank() }
-                    cloudHealthy = spoken != null
                     if (spoken != null) cloudObservation = spoken
                     if (spoken == null) {
-                        val fallback = VisionLogic.visible(detections, target, SystemClock.uptimeMillis())
-                        if (fallback.isEmpty()) cloudObservation = "Camera view active. No reliable object description yet."
-                        if (fallback.isEmpty() && SystemClock.uptimeMillis() - lastCloudErrorAt > 30000L) {
-                            voice.speak("Camera view active. Pause and assess if guidance is needed.", TextToSpeech.QUEUE_FLUSH, null, "cloud-error")
-                            lastCloudErrorAt = SystemClock.uptimeMillis()
-                        }
+                        cloudObservation = "Waiting for a fresh scene description…"
                     } else if (spoken != lastAnnouncement && SystemClock.uptimeMillis() - lastAnnouncementAt > 6000L) {
                         lastCloudSpeechFrameAt = now
                         voice.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "cloud-observation")
