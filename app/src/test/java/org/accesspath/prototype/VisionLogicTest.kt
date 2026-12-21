@@ -9,10 +9,12 @@ class VisionLogicTest {
         val values = listOf(
             VisionDetection("chair", 0.8f, box, 900),
             VisionDetection("bottle", 0.9f, box, 900),
+            VisionDetection("dog", 0.9f, box, 900),
             VisionDetection("chair", 0.4f, box, 900),
             VisionDetection("chair", 0.9f, box, -10)
         )
         assertEquals(1, VisionLogic.visible(values, "chair", 1000).size)
+        assertEquals(2, VisionLogic.visible(values, "All", 1000).size)
     }
     @Test fun reportsCameraRelativePosition() {
         assertEquals("left", VisionLogic.horizontalPosition(box))
@@ -23,5 +25,13 @@ class VisionLogicTest {
         assertEquals(0f, mapped.top)
         assertEquals(200f, mapped.width)
         assertEquals(100f, mapped.height)
+    }
+    @Test fun manualTrialTallyCountsDistinctOutcomes() {
+        val tally = TrialTally().hit("chair").miss("chair").negativeFalse().negativeCorrect()
+        assertEquals(1, tally.correct["chair"])
+        assertEquals(1, tally.missed["chair"])
+        assertEquals(1, tally.falsePositives)
+        assertEquals(1, tally.correctNegatives)
+        assertEquals(true, tally.summary().contains("chair 1/2"))
     }
 }

@@ -50,6 +50,7 @@ class VisionHarnessActivity : ComponentActivity() {
     private var firstFrameMs by mutableLongStateOf(0L)
     private var lastFrameMs by mutableLongStateOf(0L)
     private var inferenceSamples by mutableStateOf(emptyList<Long>())
+    private var tally by mutableStateOf(TrialTally())
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) running = true else message = "Camera permission denied. Open camera again to retry."
@@ -92,6 +93,17 @@ class VisionHarnessActivity : ComponentActivity() {
                     Text("Frames: $measuredFrames; measured after 20 warmup: ${inferenceSamples.size}; inference p50/p95: $p50/$p95 ms; processed FPS: ${"%.1f".format(fps)}")
                     val shown = VisionLogic.visible(detections, target, SystemClock.uptimeMillis())
                     Text(if (shown.isEmpty()) "No current supported observation. This does not mean the area is clear." else shown.joinToString { "${it.label}, ${VisionLogic.horizontalPosition(it.box)}, ${(it.confidence * 100).toInt()} percent" })
+                    Text("Human trial tally: ${tally.summary()}")
+                    Text("Select a target, then judge each presentation. Counts are manual and reset when this screen closes.")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { tally = tally.hit(target) }, enabled = target != "All") { Text("Correct") }
+                        Button(onClick = { tally = tally.miss(target) }, enabled = target != "All") { Text("Miss") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { tally = tally.negativeFalse() }) { Text("False detection") }
+                        Button(onClick = { tally = tally.negativeCorrect() }) { Text("Correct negative") }
+                    }
+                    Button(onClick = { tally = TrialTally() }) { Text("Reset trial tally") }
                     Box(Modifier.fillMaxWidth().height(320.dp)) {
                         AndroidView(factory = { PreviewView(it).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }, update = { view ->
                             if (running && cameraProvider == null && !opening) startCamera(view)

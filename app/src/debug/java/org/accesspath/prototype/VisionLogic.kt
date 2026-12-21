@@ -14,10 +14,25 @@ data class VisionDetection(
 
 data class PreviewBox(val left: Float, val top: Float, val width: Float, val height: Float)
 
+data class TrialTally(
+    val correct: Map<String, Int> = emptyMap(),
+    val missed: Map<String, Int> = emptyMap(),
+    val falsePositives: Int = 0,
+    val correctNegatives: Int = 0
+) {
+    fun hit(label: String): TrialTally = copy(correct = correct + (label to ((correct[label] ?: 0) + 1)))
+    fun miss(label: String): TrialTally = copy(missed = missed + (label to ((missed[label] ?: 0) + 1)))
+    fun negativeFalse(): TrialTally = copy(falsePositives = falsePositives + 1)
+    fun negativeCorrect(): TrialTally = copy(correctNegatives = correctNegatives + 1)
+    fun summary(): String = VisionLogic.targets.drop(1).joinToString("; ") { label ->
+        "$label ${correct[label] ?: 0}/${(correct[label] ?: 0) + (missed[label] ?: 0)}"
+    } + "; false detections $falsePositives/${falsePositives + correctNegatives} negative scenes"
+}
+
 object VisionLogic {
     val targets = listOf("All", "person", "chair", "bottle", "backpack", "cup")
     fun visible(detections: List<VisionDetection>, target: String, nowMillis: Long): List<VisionDetection> =
-        detections.filter { (target == "All" || it.label == target) && it.confidence >= 0.6f && nowMillis - it.timestampMillis <= 1_000L && nowMillis >= it.timestampMillis }
+        detections.filter { it.label in targets.drop(1) && (target == "All" || it.label == target) && it.confidence >= 0.6f && nowMillis - it.timestampMillis <= 1_000L && nowMillis >= it.timestampMillis }
     fun horizontalPosition(box: VisionBox): String = when {
         (box.left + box.right) / 2f < 0.33f -> "left"
         (box.left + box.right) / 2f > 0.67f -> "right"
