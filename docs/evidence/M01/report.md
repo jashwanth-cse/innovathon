@@ -41,3 +41,7 @@ The user could see frame/inference counters but had not recorded ground-truth ac
 - Later live snapshot before tally build: 3,197 processed frames, latest 120 post-warmup inference p50/p95 95/105 ms, processed FPS 9.8, scoped PSS 303,596 KB. If continuous, 3,197 frames at that average rate span over five minutes, but continuous operation/no restart is not human-confirmed. Peak PSS and thermal conditions remain unknown.
 - Lint `--offline` exit 1 because uncached lint-tool JARs (`intellij-core`, `kotlin-compiler`, `uast`, `play-sdk-proto` at 31.6.1) are required. Lint BLOCKED, not a pass.
 - No camera screenshots or UI dumps were retained; temporary local and on-device files used to read counters were removed.
+
+## Current blocker
+
+After the user was asked to run the 60 human-labeled trials, ADB disconnected again. A fresh `adb devices -l` exited 0 with an empty device list. The in-app tally may still be present on the phone, but no tally values have been read or reported. Do not infer true positives, false positives, precision, recall, or target-search pass rate from frame counts. Await the user's completion message and a reconnected device; then read the tally from the app's accessibility UI tree, complete remaining permission/background checks, and record the gate result. Latest pushed M01 checkpoint is `8e2f43e` on `feat/M01`; `main` contains only the approved M00 baseline plus M01 planning. No M01 merge or model publication.
