@@ -37,8 +37,8 @@ class CampusGraph(private val pack: CampusPack) {
     private val nodeById = pack.nodes.associateBy { it.id }
     private val hardHazards = setOf("stairs", "narrow passage", "standing planter", "blocked", "obstacle")
 
-    fun snap(point: CampusPoint, excludedEdges: Set<String> = emptySet()): CampusPin {
-        val candidates = pack.edges.filter { it.id !in excludedEdges && it.accessible && it.hazards.none { hazard -> hazard in hardHazards } }
+    fun snap(point: CampusPoint, excludedEdges: Set<String> = emptySet(), requireVerifiedAccessible: Boolean = true): CampusPin {
+        val candidates = pack.edges.filter { it.id !in excludedEdges && (!requireVerifiedAccessible || it.accessible) && it.hazards.none { hazard -> hazard in hardHazards } }
         require(candidates.isNotEmpty())
         return candidates.map { edge ->
             val a = nodeById.getValue(edge.from).point

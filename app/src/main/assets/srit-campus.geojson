@@ -1,0 +1,297 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Auditorium-washroom",
+        "kind": "walkway",
+        "source": "KML"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            76.9001118,
+            10.9408637
+          ],
+          [
+            76.9003737,
+            10.940774
+          ],
+          [
+            76.9003314,
+            10.9407972
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Hostel-Auditorium",
+        "kind": "walkway",
+        "source": "KML"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            76.9006203,
+            10.9405755
+          ],
+          [
+            76.9003314,
+            10.9407972
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Hostel-CSE-dept",
+        "kind": "walkway",
+        "source": "KML"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            76.9006203,
+            10.9405755
+          ],
+          [
+            76.9008082,
+            10.9407362
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "CSE dept-Main Stage",
+        "kind": "walkway",
+        "source": "KML"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            76.9008437,
+            10.9407333
+          ],
+          [
+            76.9006435,
+            10.9408873
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Stage-Main Entrance",
+        "kind": "walkway",
+        "source": "KML"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            76.9006435,
+            10.9408873
+          ],
+          [
+            76.9007472,
+            10.941493
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Main Entrance-Canteen",
+        "kind": "walkway",
+        "source": "KML"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            76.9007472,
+            10.941493
+          ],
+          [
+            76.9016354,
+            10.941362
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Canteen-Parking Slot",
+        "kind": "walkway",
+        "source": "KML"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            76.9016354,
+            10.941362
+          ],
+          [
+            76.9017173,
+            10.9419696
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "CSE walkway connection",
+        "kind": "walkway",
+        "source": "USER_CONFIRMED"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            76.9008082,
+            10.9407362
+          ],
+          [
+            76.9008437,
+            10.9407333
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Sri Ramakrishna Institute of Technology",
+        "kind": "place",
+        "entrance_verified": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.9007362,
+          10.9414127
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Point 2",
+        "kind": "place",
+        "entrance_verified": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.900815,
+          10.9406536
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Stage",
+        "kind": "place",
+        "entrance_verified": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.9006662,
+          10.9408088
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Canteen",
+        "kind": "place",
+        "entrance_verified": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.9015958,
+          10.9412875
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Parking-Slot",
+        "kind": "place",
+        "entrance_verified": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.9017164,
+          10.941924
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Auditorium",
+        "kind": "place",
+        "entrance_verified": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.9003248,
+          10.9407162
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Hostel",
+        "kind": "place",
+        "entrance_verified": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.9005784,
+          10.9405225
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Washroom",
+        "kind": "place",
+        "entrance_verified": false
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          76.9001398,
+          10.9407984
+        ]
+      }
+    }
+  ]
+}

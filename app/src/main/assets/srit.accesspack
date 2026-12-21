@@ -1,0 +1,451 @@
+{
+  "schema_version": 1,
+  "id": "srit_ground",
+  "name": "SRIT Campus",
+  "source": "USER_SUPPLIED_KML",
+  "source_sha256": "ceadf827aa7091062706d7bc305d53a4801c2c0cefcb75d7514063c5584223d4",
+  "disclaimer": "GPS route follows the supplied walking paths. Entrances and accessibility attributes have not been surveyed.",
+  "coordinate_system": {
+    "unit": "metre",
+    "origin": "top-left",
+    "width": 205.278,
+    "height": 190.91,
+    "north": "up",
+    "geo_origin_lon": 76.9001118,
+    "geo_origin_lat": 10.9419696,
+    "metres_per_degree_lon": 109173.7342468031,
+    "metres_per_degree_lat": 111195,
+    "margin_m": 15.0
+  },
+  "floors": [
+    {
+      "id": "ground",
+      "name": "Outdoor campus",
+      "elevation_m": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "junction_0",
+      "name": "Path junction",
+      "floor": "ground",
+      "x": 15.0,
+      "y": 137.9706,
+      "facility": null
+    },
+    {
+      "id": "poi_washroom",
+      "name": "Washroom",
+      "floor": "ground",
+      "x": 19.9834,
+      "y": 139.7089,
+      "facility": "washroom"
+    },
+    {
+      "id": "junction_2",
+      "name": "Path junction",
+      "floor": "ground",
+      "x": 43.5926,
+      "y": 147.9447,
+      "facility": null
+    },
+    {
+      "id": "junction_3",
+      "name": "Path junction",
+      "floor": "ground",
+      "x": 38.9746,
+      "y": 145.365,
+      "facility": null
+    },
+    {
+      "id": "poi_hostel",
+      "name": "Hostel",
+      "floor": "ground",
+      "x": 70.5148,
+      "y": 170.0169,
+      "facility": "hostel"
+    },
+    {
+      "id": "poi_auditorium",
+      "name": "Auditorium",
+      "floor": "ground",
+      "x": 42.8973,
+      "y": 148.4311,
+      "facility": "auditorium"
+    },
+    {
+      "id": "poi_point_2",
+      "name": "Point 2",
+      "floor": "ground",
+      "x": 86.9017,
+      "y": 155.7427,
+      "facility": "point_2"
+    },
+    {
+      "id": "junction_7",
+      "name": "Path junction",
+      "floor": "ground",
+      "x": 91.0286,
+      "y": 152.1479,
+      "facility": null
+    },
+    {
+      "id": "junction_8",
+      "name": "Path junction",
+      "floor": "ground",
+      "x": 94.9043,
+      "y": 152.4704,
+      "facility": null
+    },
+    {
+      "id": "poi_stage",
+      "name": "Stage",
+      "floor": "ground",
+      "x": 78.8209,
+      "y": 139.8695,
+      "facility": "stage"
+    },
+    {
+      "id": "junction_10",
+      "name": "Path junction",
+      "floor": "ground",
+      "x": 73.0477,
+      "y": 135.3463,
+      "facility": null
+    },
+    {
+      "id": "poi_sri_ramakrishna_institute_of_technology",
+      "name": "Sri Ramakrishna Institute Of Technology",
+      "floor": "ground",
+      "x": 82.8763,
+      "y": 76.8755,
+      "facility": "sri_ramakrishna_institute_of_technology"
+    },
+    {
+      "id": "junction_12",
+      "name": "Path junction",
+      "floor": "ground",
+      "x": 84.369,
+      "y": 67.9955,
+      "facility": null
+    },
+    {
+      "id": "poi_canteen",
+      "name": "Canteen",
+      "floor": "ground",
+      "x": 178.3262,
+      "y": 82.1098,
+      "facility": "canteen"
+    },
+    {
+      "id": "junction_14",
+      "name": "Path junction",
+      "floor": "ground",
+      "x": 181.3371,
+      "y": 82.5621,
+      "facility": null
+    },
+    {
+      "id": "poi_parking_slot",
+      "name": "Parking Slot",
+      "floor": "ground",
+      "x": 189.6172,
+      "y": 19.996,
+      "facility": "parking_slot"
+    },
+    {
+      "id": "junction_16",
+      "name": "Path junction",
+      "floor": "ground",
+      "x": 190.2784,
+      "y": 15.0,
+      "facility": null
+    }
+  ],
+  "edges": [
+    {
+      "id": "path_0",
+      "from": "junction_0",
+      "to": "poi_washroom",
+      "length_m": 5.278,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "Auditorium-washroom",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_1",
+      "from": "poi_washroom",
+      "to": "junction_2",
+      "length_m": 25.005,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "Auditorium-washroom",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_2",
+      "from": "junction_2",
+      "to": "junction_3",
+      "length_m": 5.29,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "Auditorium-washroom",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_3",
+      "from": "poi_hostel",
+      "to": "poi_auditorium",
+      "length_m": 35.053,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "Hostel-Auditorium",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_4",
+      "from": "poi_auditorium",
+      "to": "junction_3",
+      "length_m": 4.979,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "Hostel-Auditorium",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_5",
+      "from": "poi_hostel",
+      "to": "poi_point_2",
+      "length_m": 21.732,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "Hostel-CSE-dept",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_6",
+      "from": "poi_point_2",
+      "to": "junction_7",
+      "length_m": 5.473,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "Hostel-CSE-dept",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_7",
+      "from": "junction_8",
+      "to": "poi_stage",
+      "length_m": 20.432,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "CSE dept-Main Stage",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_8",
+      "from": "poi_stage",
+      "to": "junction_10",
+      "length_m": 7.334,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "CSE dept-Main Stage",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_9",
+      "from": "junction_10",
+      "to": "poi_sri_ramakrishna_institute_of_technology",
+      "length_m": 59.291,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "Stage-Main Entrance",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_10",
+      "from": "poi_sri_ramakrishna_institute_of_technology",
+      "to": "junction_12",
+      "length_m": 9.004,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "Stage-Main Entrance",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_11",
+      "from": "junction_12",
+      "to": "poi_canteen",
+      "length_m": 95.011,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "Main Entrance-Canteen",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_12",
+      "from": "poi_canteen",
+      "to": "junction_14",
+      "length_m": 3.045,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "Main Entrance-Canteen",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_13",
+      "from": "junction_14",
+      "to": "poi_parking_slot",
+      "length_m": 63.112,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "Canteen-Parking Slot",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "path_14",
+      "from": "poi_parking_slot",
+      "to": "junction_16",
+      "length_m": 5.04,
+      "hazards": [],
+      "accessible": false,
+      "source_path": "Canteen-Parking Slot",
+      "walkable_source": "KML"
+    },
+    {
+      "id": "confirmed_cse_connection",
+      "from": "junction_7",
+      "to": "junction_8",
+      "length_m": 3.889,
+      "hazards": [],
+      "accessible": false,
+      "walkable_source": "USER_CONFIRMED_2026-12-22",
+      "source_path": "CSE walkway connection"
+    }
+  ],
+  "pois": [
+    {
+      "id": "poi_sri_ramakrishna_institute_of_technology",
+      "name": "Sri Ramakrishna Institute of Technology",
+      "coordinate": [
+        76.9007362,
+        10.9414127
+      ],
+      "approach_coordinate": [
+        76.90073352759941,
+        10.94141314105074
+      ],
+      "approach_offset_m": 0.3,
+      "entrance_verified": false,
+      "approach_node": "poi_sri_ramakrishna_institute_of_technology"
+    },
+    {
+      "id": "poi_point_2",
+      "name": "Point 2",
+      "coordinate": [
+        76.900815,
+        10.9406536
+      ],
+      "approach_coordinate": [
+        76.90077039922545,
+        10.940703871184304
+      ],
+      "approach_offset_m": 7.41,
+      "entrance_verified": false,
+      "approach_node": "poi_point_2"
+    },
+    {
+      "id": "poi_stage",
+      "name": "Stage",
+      "coordinate": [
+        76.9006662,
+        10.9408088
+      ],
+      "approach_coordinate": [
+        76.90069638122536,
+        10.940846622134341
+      ],
+      "approach_offset_m": 5.34,
+      "entrance_verified": false,
+      "approach_node": "poi_stage"
+    },
+    {
+      "id": "poi_canteen",
+      "name": "Canteen",
+      "coordinate": [
+        76.9015958,
+        10.9412875
+      ],
+      "approach_coordinate": [
+        76.90160782093626,
+        10.94136606761692
+      ],
+      "approach_offset_m": 8.83,
+      "entrance_verified": false,
+      "approach_node": "poi_canteen"
+    },
+    {
+      "id": "poi_parking_slot",
+      "name": "Parking-Slot",
+      "coordinate": [
+        76.9017164,
+        10.941924
+      ],
+      "approach_coordinate": [
+        76.90171124376516,
+        10.941924669984317
+      ],
+      "approach_offset_m": 0.57,
+      "entrance_verified": false,
+      "approach_node": "poi_parking_slot"
+    },
+    {
+      "id": "poi_auditorium",
+      "name": "Auditorium",
+      "coordinate": [
+        76.9003248,
+        10.9407162
+      ],
+      "approach_coordinate": [
+        76.90036733135021,
+        10.940769626513179
+      ],
+      "approach_offset_m": 7.54,
+      "entrance_verified": false,
+      "approach_node": "poi_auditorium"
+    },
+    {
+      "id": "poi_hostel",
+      "name": "Hostel",
+      "coordinate": [
+        76.9005784,
+        10.9405225
+      ],
+      "approach_coordinate": [
+        76.9006203,
+        10.9405755
+      ],
+      "approach_offset_m": 7.46,
+      "entrance_verified": false,
+      "approach_node": "poi_hostel"
+    },
+    {
+      "id": "poi_washroom",
+      "name": "Washroom",
+      "coordinate": [
+        76.9001398,
+        10.9407984
+      ],
+      "approach_coordinate": [
+        76.90015744626541,
+        10.940848066284815
+      ],
+      "approach_offset_m": 5.85,
+      "entrance_verified": false,
+      "approach_node": "poi_washroom"
+    }
+  ],
+  "rooms": [],
+  "floor_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>"
+}
