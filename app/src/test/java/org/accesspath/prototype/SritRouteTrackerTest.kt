@@ -34,4 +34,12 @@ class SritRouteTrackerTest {
         assertNotNull(graph.route(pin, "b", CampusProfile.SHORTEST))
         assertNull(graph.route(pin, "b", CampusProfile.ACCESSIBILITY_FIRST))
     }
+
+    @Test fun freshStationaryFixKeepsGuidanceHealthyWithoutMovingPointer() {
+        assertTrue(SritFixPolicy.usableForRoute(1000, 7f))
+        assertFalse(SritFixPolicy.guidanceStale(3000))
+        assertTrue(SritFixPolicy.guidanceStale(9000))
+        assertFalse(SritFixPolicy.usableForRoute(1000, 25f))
+        assertFalse(SritFixPolicy.usableForRoute(6000, 7f))
+    }
 }

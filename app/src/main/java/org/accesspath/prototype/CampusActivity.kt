@@ -170,6 +170,7 @@ class CampusActivity : ComponentActivity() {
                 heard = ""
                 when (val command = VoiceCommandRouter.parse(phrase)) {
                     is VoiceCommand.CampusDestination -> chooseDestination(command.id)
+                    is VoiceCommand.SritDestination -> if ("washroom" in command.name) chooseDestination("restroom") else speak("Choose a destination on this sample map.")
                     is VoiceCommand.CampusProfileChoice -> chooseProfile(command.profile)
                     VoiceCommand.CampusMap -> { status = "Sample campus map open. Position is simulated."; speak(status) }
                     VoiceCommand.CampusConfirmHazards -> { hazardsConfirmed = true; status = "Warning confirmed."; speak(status) }

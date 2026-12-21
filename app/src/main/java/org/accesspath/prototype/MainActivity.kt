@@ -261,6 +261,12 @@ class MainActivity : ComponentActivity() {
                     profile?.let { putExtra("profile", it.name) }
                 })
             }
+            fun openSrit(destinationName: String? = null) {
+                speech.stop()
+                startActivity(Intent(this@MainActivity, SritNavigationActivity::class.java).apply {
+                    destinationName?.let { putExtra("destination", it) }
+                })
+            }
             LaunchedEffect(heardCommand) {
                 if (heardCommand.isNotBlank()) {
                     val command = VoiceCommandRouter.parse(heardCommand)
@@ -269,6 +275,8 @@ class MainActivity : ComponentActivity() {
                         VoiceCommand.Explore -> { speech.stop(); openVision() }
                         is VoiceCommand.Find -> { speech.stop(); openVision(command.target) }
                         VoiceCommand.CampusMap -> openCampus()
+                        VoiceCommand.SritMap -> openSrit()
+                        is VoiceCommand.SritDestination -> openSrit(command.name)
                         is VoiceCommand.CampusDestination -> openCampus(command.id)
                         is VoiceCommand.CampusProfileChoice -> openCampus(profile = command.profile)
                         VoiceCommand.CampusConfirmHazards, VoiceCommand.CampusStartSimulation,
@@ -341,8 +349,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 Spacer(Modifier.height(24.dp))
-                                Text("Try “Explore my surroundings”, “Open campus map”, or “Take me to the library”.", color = AccessPathColors.muted)
-                                PrimaryAction("Campus map", "Open the fictional campus map") { openCampus() }
+                                Text("Try “Explore my surroundings”, “Open campus map”, or “Take me to the canteen”.", color = AccessPathColors.muted)
+                                PrimaryAction("SRIT campus map", "Open live GPS campus navigation") { openSrit() }
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Button(onClick = { speech.stop(); speechStatus = "Stopped" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Stop") }
                                     Button(onClick = { screen = "settings" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Settings") }

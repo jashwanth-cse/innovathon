@@ -1,4 +1,5 @@
 import json
+import heapq
 import math
 import unittest
 from pathlib import Path
@@ -34,6 +35,26 @@ class SritPackTest(unittest.TestCase):
         self.assertTrue(all("approach_node" in p for p in self.pack["pois"]))
         self.assertLess(max(p["approach_offset_m"] for p in self.pack["pois"]), 9)
         self.assertAlmostEqual(next(e["length_m"] for e in self.pack["edges"] if e["id"] == "confirmed_cse_connection"), 3.9, delta=.3)
+
+    def test_mapped_routes_reach_canteen_and_washroom_approaches(self):
+        places = {p["name"]: p["approach_node"] for p in self.pack["pois"]}
+        origin = places["Sri Ramakrishna Institute of Technology"]
+        for destination in ("Canteen", "Washroom"):
+            queue, distances = [(0.0, origin)], {origin: 0.0}
+            while queue:
+                cost, node = heapq.heappop(queue)
+                if cost > distances[node]:
+                    continue
+                for edge in self.pack["edges"]:
+                    if node not in (edge["from"], edge["to"]):
+                        continue
+                    other = edge["to"] if edge["from"] == node else edge["from"]
+                    candidate = cost + edge["length_m"]
+                    if candidate < distances.get(other, float("inf")):
+                        distances[other] = candidate
+                        heapq.heappush(queue, (candidate, other))
+            self.assertIn(places[destination], distances)
+            self.assertGreater(distances[places[destination]], 30.0)
 
 
 if __name__ == "__main__":

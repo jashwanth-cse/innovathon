@@ -1,6 +1,7 @@
 .gradle/
 .idea/
 local.properties
+demo-api-keys.properties
 **/build/
 *.iml
 app/src/debug/assets/*.tflite

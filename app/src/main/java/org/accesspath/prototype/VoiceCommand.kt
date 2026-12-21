@@ -10,6 +10,8 @@ sealed interface VoiceCommand {
     data object Resume : VoiceCommand
     data object WhereAmI : VoiceCommand
     data object CampusMap : VoiceCommand
+    data object SritMap : VoiceCommand
+    data class SritDestination(val name: String) : VoiceCommand
     data class CampusDestination(val id: String) : VoiceCommand
     data class CampusProfileChoice(val profile: CampusProfile) : VoiceCommand
     data object CampusConfirmHazards : VoiceCommand
@@ -32,7 +34,7 @@ object VoiceCommandRouter {
         val q = raw.lowercase().trim()
         return when {
             q.contains("stop") || q.contains("நிறுத்து") -> VoiceCommand.Stop
-            q.contains("open campus map") || q.contains("campus map") -> VoiceCommand.CampusMap
+            q.contains("open campus map") || q.contains("srit map") || q.contains("campus map") -> VoiceCommand.SritMap
             q.contains("choose accessible route") || q.contains("accessibility first") -> VoiceCommand.CampusProfileChoice(CampusProfile.ACCESSIBILITY_FIRST)
             q.contains("choose shortest route") || q.contains("shortest route") -> VoiceCommand.CampusProfileChoice(CampusProfile.SHORTEST)
             q.contains("confirm shortest route") || q.contains("confirm mapped hazards") -> VoiceCommand.CampusConfirmHazards
@@ -60,8 +62,9 @@ object VoiceCommandRouter {
             q.contains("cup") -> VoiceCommand.Find("cup")
             q.contains("explore") || q.contains("surroundings") || q.contains("in front") -> VoiceCommand.Explore
             q.contains("sample restroom") -> VoiceCommand.Route("restroom")
+            listOf("canteen", "parking", "auditorium", "hostel", "washroom", "stage", "point 2", "sri ramakrishna").any { it in q } -> VoiceCommand.SritDestination(q)
             q.contains("library") -> VoiceCommand.CampusDestination("library")
-            q.contains("restroom") || q.contains("toilet") -> VoiceCommand.CampusDestination("restroom")
+            q.contains("restroom") || q.contains("toilet") -> VoiceCommand.SritDestination("washroom")
             q.contains("reception") -> VoiceCommand.Route("reception")
             q.contains("water") -> VoiceCommand.Route("water")
             q.contains("help desk") -> VoiceCommand.Route("help")

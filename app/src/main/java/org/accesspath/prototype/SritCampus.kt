@@ -51,6 +51,11 @@ data class SritProgress(val matched: CampusPoint, val alongMeters: Double, val r
                         val offRouteMeters: Double, val nextIndex: Int, val direction: String,
                         val arrived: Boolean)
 
+object SritFixPolicy {
+    fun usableForRoute(ageMs: Long, accuracyMeters: Float): Boolean = ageMs in 0..5_000 && accuracyMeters in 0f..12f
+    fun guidanceStale(lastPreciseAgeMs: Long?): Boolean = lastPreciseAgeMs == null || lastPreciseAgeMs > 8_000
+}
+
 /** Pure route projection. Caller rejects stale/inaccurate GPS before invoking this. */
 object SritRouteTracker {
     fun project(route: CampusRoute, fix: CampusPoint): SritProgress {

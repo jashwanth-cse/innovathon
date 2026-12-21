@@ -1,8 +1,15 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
+val demoKeys = Properties().apply {
+    rootProject.file("demo-api-keys.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+}
+fun demoKey(name: String): String = System.getenv(name)?.takeIf { it.isNotBlank() }
+    ?: demoKeys.getProperty(name, "")
 fun quotedBuildValue(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 android {
@@ -17,8 +24,8 @@ android {
     }
     buildTypes {
         getByName("debug") {
-            buildConfigField("String", "DEMO_GEMINI_API_KEY", quotedBuildValue(System.getenv("ACCESSPATH_GEMINI_API_KEY") ?: ""))
-            buildConfigField("String", "DEMO_ORS_API_KEY", quotedBuildValue(System.getenv("ACCESSPATH_ORS_API_KEY") ?: ""))
+            buildConfigField("String", "DEMO_GEMINI_API_KEY", quotedBuildValue(demoKey("ACCESSPATH_GEMINI_API_KEY")))
+            buildConfigField("String", "DEMO_ORS_API_KEY", quotedBuildValue(demoKey("ACCESSPATH_ORS_API_KEY")))
         }
         release {
             isMinifyEnabled = false
@@ -43,5 +50,6 @@ dependencies {
     implementation("androidx.camera:camera-view:1.4.2")
     implementation("com.google.mediapipe:tasks-vision:0.10.35")
     implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation("org.maplibre.gl:android-sdk:11.13.1")
     testImplementation("junit:junit:4.13.2")
 }
