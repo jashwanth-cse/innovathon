@@ -58,11 +58,22 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 The package ID remains `org.accesspath.prototype` so installed prototypes can update without losing settings. The displayed app name is **Vali Thunai**.
 
+### Release links
+
+- [Download v1.0.0 APK](https://github.com/jashwanth-cse/innovathon/releases/download/v1.0.0/Vali-Thunai-v1.0.0.apk)
+- [Vali Thunai Studio](https://vali-thunai.web.app)
+
+The release APK is signed with the Vali Thunai release key. An existing debug-signed prototype cannot be upgraded in place because its signing certificate differs; uninstalling it removes locally saved settings and API keys. Back up the release keystore for all future updates.
+
 ## Venue data and evidence
 
 The SRIT geometry comes from the supplied `Map.kml`, converted into `app/src/main/assets/srit.accesspack` and GeoJSON. One small graph connector was confirmed by the venue contributor. Mapped POIs are approach points, not verified entrances. Sample indoor routes remain demonstrations.
 
 See [STATUS.md](STATUS.md) and [test evidence](docs/evidence) for observed results and open limitations. Physical walking, currency accuracy across denominations, and unreliable-network behavior need further supervised trials.
+
+![SRIT map on a test phone](docs/evidence/srit-navigation/phone-map-initial.png)
+
+Studio builds and deploys separately from the Android APK. Its Firebase-hosted editor supports drawing paths and places, Google Maps display, draft management and publishing. Mobile retrieval of newly published Studio packs is not yet connected; the APK currently includes the bundled campus packs. Live Google Maps, authentication, publishing and mobile retrieval still need end-to-end verification.
 
 ## Product scope
 
