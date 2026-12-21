@@ -27,7 +27,7 @@ import androidx.compose.material.Button
 import androidx.compose.material.Card
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.material.darkColors
+import androidx.compose.material.lightColors
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -97,20 +97,20 @@ class VisionHarnessActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             if (consumer) {
-                MaterialTheme(colors = darkColors(primary = Color(0xFFC6FF00), onPrimary = Color.Black, background = Color(0xFF101110), surface = Color(0xFF242624))) {
-                Box(Modifier.fillMaxSize().background(Color(0xFF101110))) {
+                MaterialTheme(colors = lightColors(primary = AccessPathColors.primary, onPrimary = Color.White, background = AccessPathColors.background, surface = AccessPathColors.card)) {
+                Box(Modifier.fillMaxSize().background(AccessPathColors.background)) {
                     AndroidView(factory = { PreviewView(it).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }, update = { view ->
                         if (running && cameraProvider == null && !opening) startCamera(view)
                     }, modifier = Modifier.fillMaxSize())
-                    Card(backgroundColor = Color(0xE6242624), shape = RoundedCornerShape(22.dp), modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp).fillMaxWidth()) {
+                    Card(backgroundColor = Color(0xECFFFFFF), shape = RoundedCornerShape(22.dp), modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp).fillMaxWidth()) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (target == "All") "EXPLORE" else "FIND ${target.uppercase()}", color = Color(0xFFC6FF00), style = MaterialTheme.typography.h6)
-                            Text(if (cloudEnabled) "Observing" else "Visual assistance paused", color = Color.White)
+                            Text(if (target == "All") "EXPLORE" else "FIND ${target.uppercase()}", color = AccessPathColors.primary, style = MaterialTheme.typography.h6)
+                            Text(if (cloudEnabled) "Observing" else "Visual assistance paused", color = AccessPathColors.text)
                         }
                     }
-                    Card(backgroundColor = Color(0xEE181A18), shape = RoundedCornerShape(22.dp), modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).fillMaxWidth()) {
+                    Card(backgroundColor = Color(0xF2FFFFFF), shape = RoundedCornerShape(22.dp), modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).fillMaxWidth()) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(cloudObservation, color = Color.White, style = MaterialTheme.typography.h6)
+                            Text(cloudObservation, color = AccessPathColors.text, style = MaterialTheme.typography.h6)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = {
                                     cloudEnabled = !cloudEnabled && getSharedPreferences("accesspath_preferences", MODE_PRIVATE).getBoolean("cloud_vision_consent", false)

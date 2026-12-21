@@ -2,6 +2,7 @@ package org.accesspath.prototype
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
@@ -27,10 +28,10 @@ import java.net.URL
 import java.util.Locale
 import org.json.JSONObject
 
-private val deepTeal = Color(0xFFC6FF00)
-private val ink = Color(0xFFFFFFFF)
-private val pale = Color(0xFF101110)
-private val sky = Color(0xFF242624)
+private val deepTeal = AccessPathColors.primary
+private val ink = AccessPathColors.text
+private val pale = AccessPathColors.background
+private val sky = AccessPathColors.soft
 
 class MainActivity : ComponentActivity() {
     private lateinit var speech: TextToSpeech
@@ -59,13 +60,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(236, 254, 255)
+        window.navigationBarColor = android.graphics.Color.rgb(236, 254, 255)
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         speech = TextToSpeech(this) { speechReady = it == TextToSpeech.SUCCESS }
         setContent {
             var language by remember { mutableStateOf(settings.getString("language", "en") ?: "en") }
             var welcomed by remember { mutableStateOf(settings.getBoolean("welcomed", false)) }
             var screen by remember { mutableStateOf(if (welcomed) "home" else "welcome") }
             var destination by remember { mutableStateOf("restroom") }
-            var simulatedBlock by remember { mutableStateOf(false) }
+            var navigation by remember { mutableStateOf(NavigationSession()) }
             var showDestinations by remember { mutableStateOf(false) }
             var slowSpeech by remember { mutableStateOf(settings.getBoolean("slow_speech", false)) }
             var vibration by remember { mutableStateOf(settings.getBoolean("vibration", true)) }
@@ -95,11 +99,14 @@ class MainActivity : ComponentActivity() {
                     when (command) {
                         VoiceCommand.Explore -> { speech.stop(); openVision() }
                         is VoiceCommand.Find -> { speech.stop(); openVision(command.target) }
-                        is VoiceCommand.Route -> { destination = command.destination; screen = "navigate"; speak("Opening a simulated route to ${command.destination}. Confirm your position with a sighted person.") }
+                        is VoiceCommand.Route -> { destination = command.destination; navigation = navigation.selectDestination(command.destination); screen = "navigate"; speak(navigation.spokenSummary()) }
                         VoiceCommand.Facilities -> { screen = "facilities"; speak("Opening sample facilities.") }
-                        VoiceCommand.Alternate -> { simulatedBlock = true; screen = "navigate"; speak("Showing an illustrative alternative route for a simulated corridor block.") }
-                        VoiceCommand.Repeat -> if (lastSpoken.isNotBlank()) speak(lastSpoken)
-                        VoiceCommand.Stop -> { speech.stop(); screen = "home"; speechStatus = "Guidance stopped" }
+                        VoiceCommand.Alternate -> { navigation = navigation.blockEdge("junction", "north"); screen = "navigate"; speak(navigation.spokenSummary()) }
+                        VoiceCommand.Pause -> { navigation = navigation.pause(); speak(navigation.spokenSummary()) }
+                        VoiceCommand.Resume -> { navigation = navigation.resume(); speak(navigation.spokenSummary()) }
+                        is VoiceCommand.ConfirmCheckpoint -> { navigation = navigation.confirmNode(command.node); screen = "navigate"; speak(navigation.spokenSummary()) }
+                        VoiceCommand.Repeat -> if (screen == "navigate") speak(navigation.spokenSummary()) else if (lastSpoken.isNotBlank()) speak(lastSpoken)
+                        VoiceCommand.Stop -> { speech.stop(); navigation = navigation.stop(); screen = "home"; speechStatus = "Guidance stopped" }
                         VoiceCommand.Home -> screen = "home"
                         VoiceCommand.Tamil -> { language = "ta"; settings.edit().putString("language", language).apply(); speak("தமிழ் தேர்ந்தெடுக்கப்பட்டது") }
                         VoiceCommand.English -> { language = "en"; settings.edit().putString("language", language).apply(); speak("English selected") }
@@ -107,7 +114,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            MaterialTheme(colors = darkColors(primary = deepTeal, secondary = deepTeal, background = pale, surface = sky, onPrimary = Color.Black, onSurface = ink)) {
+            AccessPathTheme {
                 Surface(color = pale, modifier = Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (screen != "welcome") {
@@ -131,7 +138,7 @@ class MainActivity : ComponentActivity() {
                                     Text("Allow cloud camera descriptions", modifier = Modifier.weight(1f))
                                     Switch(checked = cloudConsent, onCheckedChange = { cloudConsent = it; settings.edit().putBoolean("cloud_vision_consent", it).apply() })
                                 }
-                                Text("When enabled, sampled camera images are sent to Gemini through your computer while Explore or Find is active.", color = Color(0xFFA8ADA8))
+                                Text("When enabled, sampled camera images are sent to Gemini through your computer while Explore or Find is active.", color = AccessPathColors.muted)
                                 PrimaryAction(label("Continue", "தொடரவும்"), label("Open home", "முகப்பைத் திறக்கவும்")) {
                                     welcomed = true; settings.edit().putBoolean("welcomed", true).apply(); screen = "home"
                                 }
@@ -146,42 +153,44 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 Spacer(Modifier.height(24.dp))
-                                Text("Try “Explore my surroundings” or “Find my water bottle.”", color = Color(0xFFA8ADA8))
+                                Text("Try “Explore my surroundings” or “Find my water bottle.”", color = AccessPathColors.muted)
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Button(onClick = { speech.stop(); speechStatus = "Stopped" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Stop") }
                                     Button(onClick = { screen = "settings" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Settings") }
                                 }
-                                Text("Camera observations cannot establish a clear path.", color = Color(0xFFA8ADA8))
+                                Text("Camera observations cannot establish a clear path.", color = AccessPathColors.muted)
                             }
                             "facilities" -> {
                                 Text(label("Facilities", "வசதிகள்"), style = MaterialTheme.typography.h5)
                                 Text(SampleVenue.disclaimer)
                                 SampleVenue.facilities.forEach { node ->
-                                    FeatureCard(node.name, "${node.facility} • Sample floor") { destination = node.id; screen = "navigate" }
+                                    FeatureCard(node.name, "${node.facility} • Sample floor") { destination = node.id; navigation = navigation.selectDestination(node.id); screen = "navigate" }
                                 }
                             }
                             "navigate" -> {
                                 Text("SAMPLE VENUE • POSITION UNVERIFIED", color = deepTeal)
-                                val blocked = if (simulatedBlock) setOf(VenueEdge("junction", "north", 0).key) else emptySet()
-                                val route = SampleVenue.route("entrance", destination, blocked)
+                                val route = navigation.route ?: SampleVenue.route("entrance", destination, navigation.blockedEdges)
+                                Text(navigation.spokenSummary())
                                 if (route == null) Text("No route in this sample map. Guidance paused.", color = deepTeal)
                                 else {
                                     Text("${route.nodes.last().name} • ${route.meters} sample map metres", style = MaterialTheme.typography.h5, fontWeight = FontWeight.Bold)
                                     SampleMap(route)
-                                    Text("Via ${route.nodes.drop(1).dropLast(1).joinToString(" → ") { it.name }}", color = Color(0xFFA8ADA8))
+                                    Text("Via ${route.nodes.drop(1).dropLast(1).joinToString(" → ") { it.name }}", color = AccessPathColors.muted)
                                     Button(onClick = {
-                                        speak("Illustrative sample route from main entrance to ${route.nodes.last().name}. ${route.nodes.drop(1).joinToString(". Then ") { it.name }}. Confirm your position with a sighted person.")
+                                        speak(navigation.spokenSummary())
                                     }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Hear route") }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Button(onClick = { simulatedBlock = !simulatedBlock }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(if (simulatedBlock) "Original sample" else "Alternate sample") }
-                                    Button(onClick = { speech.stop() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Stop") }
+                                    Button(onClick = { navigation = navigation.blockEdge("junction", "north") }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Blocked sample") }
+                                    Button(onClick = { navigation = navigation.pause(); speech.stop() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Pause") }
                                 }
+                                Button(onClick = { navigation = navigation.confirmNode("entrance") }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Confirm sample entrance") }
+                                Button(onClick = { navigation = navigation.stop(); speech.stop(); screen = "home" }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Stop guidance") }
                                 Button(onClick = { showDestinations = !showDestinations }) { Text("Change sample destination") }
                                 if (showDestinations) SampleVenue.facilities.forEach { node ->
-                                    Button(onClick = { destination = node.id; showDestinations = false }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(node.name) }
+                                    Button(onClick = { destination = node.id; navigation = navigation.selectDestination(node.id); showDestinations = false }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(node.name) }
                                 }
-                                Text("Illustrative only. Confirm your position and venue data with a sighted person.", color = Color(0xFFA8ADA8))
+                                Text("Illustrative only. Confirm your position and venue data with a sighted person.", color = AccessPathColors.muted)
                             }
                             "assistant" -> {
                                 Text(label("AI assistant", "AI உதவியாளர்"), style = MaterialTheme.typography.h5)
@@ -252,10 +261,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable private fun FeatureCard(title: String, subtitle: String, onClick: () -> Unit) {
-    Card(shape = RoundedCornerShape(20.dp), elevation = 4.dp, backgroundColor = sky, modifier = Modifier.fillMaxWidth()) {
+    Card(shape = RoundedCornerShape(20.dp), elevation = 4.dp, backgroundColor = AccessPathColors.card, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.h6, color = ink, fontWeight = FontWeight.Bold)
-            Text(subtitle, color = Color(0xFFD1D6D1))
+            Text(subtitle, color = AccessPathColors.muted)
             Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Open $title") }
         }
     }
@@ -269,7 +278,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable private fun SampleMap(route: VenueRoute) {
     val selected = route.nodes.map { it.id }.toSet()
-    Canvas(Modifier.fillMaxWidth().height(240.dp).background(Color(0xFF181A18), RoundedCornerShape(18.dp)).padding(12.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(240.dp).background(AccessPathColors.card, RoundedCornerShape(18.dp)).padding(12.dp)) {
         SampleVenue.edges.forEach { edge ->
             val a = SampleVenue.nodes.first { it.id == edge.a }
             val b = SampleVenue.nodes.first { it.id == edge.b }
