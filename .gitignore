@@ -1,4 +1,5 @@
 .gradle/
+.local-signing/
 .idea/
 local.properties
 demo-api-keys.properties

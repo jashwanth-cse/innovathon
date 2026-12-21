@@ -318,7 +318,7 @@ class MainActivity : ComponentActivity() {
                         if (screen != "welcome") {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 if (screen != "home") Button(onClick = { screen = "home" }) { Text(label("Back", "பின்செல்")) }
-                                Text("AccessPath", style = MaterialTheme.typography.h4, color = deepTeal, fontWeight = FontWeight.Bold)
+                                Text("Vali Thunai", style = MaterialTheme.typography.h4, color = deepTeal, fontWeight = FontWeight.Bold)
                             }
                         }
                         if (screen != "welcome" && screen != "home") {
@@ -327,7 +327,7 @@ class MainActivity : ComponentActivity() {
                         when (screen) {
                             "welcome" -> {
                                 Spacer(Modifier.height(28.dp))
-                                Text("AccessPath", style = MaterialTheme.typography.h3, color = deepTeal, fontWeight = FontWeight.Bold)
+                                Text("Vali Thunai", style = MaterialTheme.typography.h3, color = deepTeal, fontWeight = FontWeight.Bold)
                                 Text(label("Welcome. Choose your language.", "வரவேற்கிறோம். உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்."), style = MaterialTheme.typography.h5)
                                 Text(label("Assistive prototype. Keep using your cane, guide dog, or sighted support.", "இது ஒரு உதவி முன்மாதிரி. வழக்கமான நடமாட்ட உதவியைத் தொடர்ந்து பயன்படுத்தவும்."))
                                 PrimaryAction("English", "Hear English") { language = "en"; settings.edit().putString("language", language).apply(); speak("English selected") }

@@ -10,8 +10,16 @@ data class CurrencyResult(val currency: String, val notes: List<CurrencyNote>, v
     fun spoken(): String {
         if (totalNotes == 0) return "I could not identify any currency notes. Please reposition them and rescan."
         val label = if (currency.equals("INR", true) || currency == "₹") "rupees" else currency
-        val parts = notes.joinToString(" and ") { "${it.count} ${it.denomination} $label ${if (it.count == 1) "note" else "notes"}" }
+        val parts = notes.joinToString(" and ") { "${countWords(it.count)} ${if (it.count == 1) "note" else "notes"} of ${it.denomination} $label each" }
         return "I detected $parts. The estimated total is $totalAmount $label."
+    }
+    private fun countWords(count: Int): String = when (count) {
+        1 -> "one"
+        2 -> "two"
+        3 -> "three"
+        4 -> "four"
+        5 -> "five"
+        else -> count.toString()
     }
 }
 
