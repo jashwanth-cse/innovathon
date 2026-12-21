@@ -2,6 +2,7 @@
 
 import json
 import os
+import base64
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -17,19 +18,38 @@ class Handler(BaseHTTPRequestHandler):
         pass  # Never log a prompt, key, or client address.
 
     def do_POST(self):
-        if self.path != "/ask" or not KEY:
+        if self.path not in ("/ask", "/vision") or not KEY:
             return self.reply(503, {"error": "Local AI proxy is unavailable."})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if length < 1 or length > 2048:
+            if length < 1 or length > (500000 if self.path == "/vision" else 2048):
                 return self.reply(400, {"error": "Question is too long."})
-            prompt = json.loads(self.rfile.read(length)).get("prompt", "").strip()
-            if not 1 <= len(prompt) <= 500:
-                return self.reply(400, {"error": "Enter a short question."})
+            incoming = json.loads(self.rfile.read(length))
+            if self.path == "/vision":
+                image = incoming.get("image", "")
+                target = incoming.get("target", "All")
+                if target not in ("All", "person", "chair", "bottle", "backpack", "cup") or len(image) > 400000:
+                    return self.reply(400, {"error": "Invalid image request."})
+                try:
+                    raw = base64.b64decode(image, validate=True)
+                except ValueError:
+                    return self.reply(400, {"error": "Invalid image encoding."})
+                if not raw.startswith(b"\xff\xd8") or len(raw) > 300000:
+                    return self.reply(400, {"error": "Expected a small JPEG frame."})
+                prompt = ("Describe the visible scene briefly. Return ONLY JSON with keys object, position, hazard, uncertain, speech. "
+                          "position is left/center/right/unknown. hazard is potential/none/unknown. "
+                          "No path safety or distance claim. If target is requested, report only whether that class may be visible. "
+                          f"Target: {target}.")
+                parts = [{"text": prompt}, {"inline_data": {"mime_type": "image/jpeg", "data": image}}]
+            else:
+                prompt = incoming.get("prompt", "").strip()
+                if not 1 <= len(prompt) <= 500:
+                    return self.reply(400, {"error": "Enter a short question."})
+                parts = [{"text": prompt}]
             payload = {
                 "systemInstruction": {"parts": [{"text": "You are AccessPath's optional general information assistant. Keep answers concise. Never claim a path is clear, accessible, or safe; never give live navigation instructions. Remind users to confirm venue information and use their usual mobility aid."}]},
-                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                "generationConfig": {"maxOutputTokens": 160, "temperature": 0.2},
+                "contents": [{"role": "user", "parts": parts}],
+                "generationConfig": {"maxOutputTokens": 160, "temperature": 0.2, **({"responseMimeType": "application/json"} if self.path == "/vision" else {})},
             }
             request = Request(ENDPOINT, data=json.dumps(payload).encode(), headers={
                 "Content-Type": "application/json", "x-goog-api-key": KEY,
@@ -38,7 +58,15 @@ class Handler(BaseHTTPRequestHandler):
                 result = json.load(response)
             parts = result.get("candidates", [{}])[0].get("content", {}).get("parts", [])
             answer = " ".join(part.get("text", "") for part in parts).strip()
-            self.reply(200, {"answer": answer or "AI returned no text."})
+            if self.path == "/vision":
+                observation = json.loads(answer)
+                self.reply(200, {"object": str(observation.get("object", "unknown"))[:60],
+                                 "position": str(observation.get("position", "unknown"))[:12],
+                                 "hazard": str(observation.get("hazard", "unknown"))[:12],
+                                 "uncertain": bool(observation.get("uncertain", True)),
+                                 "speech": str(observation.get("speech", "Observation unavailable"))[:180]})
+            else:
+                self.reply(200, {"answer": answer or "AI returned no text."})
         except (HTTPError, URLError, ValueError, KeyError, IndexError):
             self.reply(502, {"error": "AI request failed. Check free-tier quota or proxy connection."})
 

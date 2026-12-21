@@ -19,7 +19,8 @@ The dark home screen has a **Speak a command** control. It launches the phone's 
 
 ## Optional text AI demo
 
-Only the text a user types and explicitly sends with **Ask AI** goes to Gemini. The key stays on the computer. Camera, microphone, and location are not sent. The computer and phone must stay connected by USB.
+In the **Ask AI** screen, only text a user types and explicitly sends goes to Gemini. The key stays on the computer. Microphone and location are not sent through this proxy. The computer and phone must stay connected by USB.
+The debug camera screen now has a separate **Enable cloud vision (sends sampled images)** switch. If enabled, small JPEG frames are sent through the same local proxy to Gemini no more than once every five seconds; no raw frame is saved. This is optional and stops when the camera stops. Do not include people or private information in the view during testing. Cloud descriptions are advisory and cannot establish a clear path.
 
 Set the key as a Windows user environment variable named `ACCESSPATH_GEMINI_API_KEY` without putting it in Git. In a new PowerShell session:
 

@@ -3,9 +3,12 @@ package org.accesspath.prototype
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Matrix
+import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
+import android.util.Base64
+import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,9 +37,21 @@ import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
 import java.util.concurrent.Executors
+import java.net.HttpURLConnection
+import java.net.URL
+import java.io.ByteArrayOutputStream
+import org.json.JSONObject
 
 class VisionHarnessActivity : ComponentActivity() {
     private val executor = Executors.newSingleThreadExecutor()
+    private val cloudExecutor = Executors.newSingleThreadExecutor()
+    private lateinit var voice: TextToSpeech
+    private var cloudEnabled by mutableStateOf(false)
+    private var cloudBusy = false
+    private var lastCloudAt = 0L
+    private var lastAnnouncement = ""
+    private var lastAnnouncementAt = 0L
+    private var cloudObservation by mutableStateOf("Cloud vision off")
     private var cameraProvider: ProcessCameraProvider? = null
     private var opening = false
     private var detector: ObjectDetector? = null
@@ -60,6 +75,7 @@ class VisionHarnessActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        voice = TextToSpeech(this) { }
         target = intent.getStringExtra("target")?.takeIf { it in VisionLogic.targets } ?: "All"
         if (intent.getBooleanExtra("autoStart", false)) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) running = true
@@ -81,6 +97,10 @@ class VisionHarnessActivity : ComponentActivity() {
                     Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
                     Text(message)
                     Text("Target: $target")
+                    Button(onClick = { cloudEnabled = !cloudEnabled; cloudObservation = if (cloudEnabled) "Cloud vision on: sampled camera frames leave this phone for Gemini through the local computer proxy." else "Cloud vision off" }) {
+                        Text(if (cloudEnabled) "Stop cloud vision" else "Enable cloud vision (sends sampled images)")
+                    }
+                    Text(cloudObservation)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         VisionLogic.targets.forEach { item ->
                             if (item == "All" || item == "chair" || item == "bottle") {
@@ -157,6 +177,7 @@ class VisionHarnessActivity : ComponentActivity() {
                             val rotation = image.imageInfo.rotationDegrees
                             val bitmap = if (rotation == 0) raw else android.graphics.Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
                             try {
+                                maybeSendCloudFrame(bitmap)
                                 val started = SystemClock.uptimeMillis()
                                 val result = detector?.detect(BitmapImageBuilder(bitmap).build())
                                 val now = SystemClock.uptimeMillis()
@@ -208,6 +229,7 @@ class VisionHarnessActivity : ComponentActivity() {
     }
 
     private fun stopCamera() {
+        cloudEnabled = false
         running = false
         opening = false
         cameraProvider?.unbindAll()
@@ -219,5 +241,43 @@ class VisionHarnessActivity : ComponentActivity() {
     }
 
     override fun onStop() { stopCamera(); super.onStop() }
-    override fun onDestroy() { stopCamera(); executor.shutdown(); super.onDestroy() }
+    private fun maybeSendCloudFrame(bitmap: Bitmap) {
+        val now = SystemClock.uptimeMillis()
+        if (!cloudEnabled || cloudBusy || now - lastCloudAt < 5000L) return
+        lastCloudAt = now
+        cloudBusy = true
+        val sampledTarget = target
+        val sample = Bitmap.createScaledBitmap(bitmap, 480, (bitmap.height * 480f / bitmap.width).toInt().coerceAtLeast(1), true)
+        val bytes = ByteArrayOutputStream().use { stream -> sample.compress(Bitmap.CompressFormat.JPEG, 60, stream); stream.toByteArray() }
+        sample.recycle()
+        cloudExecutor.execute {
+            val observation = try {
+                val connection = (URL("http://127.0.0.1:8765/vision").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"; doOutput = true; connectTimeout = 4000; readTimeout = 15000
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                try {
+                    val request = JSONObject().put("target", sampledTarget).put("image", Base64.encodeToString(bytes, Base64.NO_WRAP))
+                    connection.outputStream.use { it.write(request.toString().toByteArray()) }
+                    if (connection.responseCode !in 200..299) throw IllegalStateException("Cloud service error")
+                    JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                } finally { connection.disconnect() }
+            } catch (_: Exception) { null }
+            runOnUiThread {
+                cloudBusy = false
+                if (running && cloudEnabled && SystemClock.uptimeMillis() - now < 20000L) {
+                    val spoken = observation?.optString("speech")?.takeIf { it.isNotBlank() }
+                    cloudObservation = spoken ?: "Cloud vision unavailable. Visual assistance has stopped; local camera preview remains."
+                    if (spoken == null) cloudEnabled = false
+                    else if (spoken != lastAnnouncement && SystemClock.uptimeMillis() - lastAnnouncementAt > 6000L) {
+                        voice.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "cloud-observation")
+                        lastAnnouncement = spoken
+                        lastAnnouncementAt = SystemClock.uptimeMillis()
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onDestroy() { stopCamera(); executor.shutdown(); cloudExecutor.shutdown(); voice.stop(); voice.shutdown(); super.onDestroy() }
 }
