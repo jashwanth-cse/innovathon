@@ -8,6 +8,7 @@ sealed interface VoiceCommand {
     data object Alternate : VoiceCommand
     data object Pause : VoiceCommand
     data object Resume : VoiceCommand
+    data object WhereAmI : VoiceCommand
     data class ConfirmCheckpoint(val node: String) : VoiceCommand
     data object Repeat : VoiceCommand
     data object Stop : VoiceCommand
@@ -24,6 +25,7 @@ object VoiceCommandRouter {
             q.contains("stop") || q.contains("நிறுத்து") -> VoiceCommand.Stop
             q.contains("pause") -> VoiceCommand.Pause
             q.contains("resume") || q.contains("continue navigation") -> VoiceCommand.Resume
+            q.contains("where am i") || q.contains("current location") -> VoiceCommand.WhereAmI
             q.contains("confirm entrance") -> VoiceCommand.ConfirmCheckpoint("entrance")
             q.contains("confirm restroom") -> VoiceCommand.ConfirmCheckpoint("restroom")
             q.contains("repeat") -> VoiceCommand.Repeat

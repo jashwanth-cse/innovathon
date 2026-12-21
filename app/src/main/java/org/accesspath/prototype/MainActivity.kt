@@ -1,6 +1,10 @@
 package org.accesspath.prototype
 
 import android.content.Intent
+import android.Manifest
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.os.SystemClock
 import android.os.Bundle
 import android.view.View
 import android.speech.RecognizerIntent
@@ -8,6 +12,7 @@ import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -39,11 +44,41 @@ class MainActivity : ComponentActivity() {
     private var speechStatus by mutableStateOf("")
     private var heardCommand by mutableStateOf("")
     private var listening by mutableStateOf(false)
+    private var locationStatus by mutableStateOf("Location not requested")
     private val settings by lazy { getSharedPreferences("accesspath_preferences", MODE_PRIVATE) }
     private val voiceLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         listening = false
         heardCommand = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
         if (heardCommand.isBlank()) speechStatus = "No voice command heard. Try again or use touch controls."
+    }
+    private val locationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) readCurrentLocation() else locationStatus = "Location permission denied. Route guidance paused."
+    }
+
+    private fun requestCurrentLocation() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) readCurrentLocation()
+        else locationPermission.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+    }
+
+    @Suppress("MissingPermission")
+    private fun readCurrentLocation() {
+        val manager = getSystemService(LOCATION_SERVICE) as LocationManager
+        val provider = when {
+            manager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+            manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+            else -> { locationStatus = "Location service is off. Route guidance paused."; return }
+        }
+        locationStatus = "Finding current position…"
+        val receive: (android.location.Location?) -> Unit = { fix ->
+            locationStatus = if (fix == null || !fix.hasAccuracy()) "No current location fix. Route guidance paused."
+            else {
+                val age = (SystemClock.elapsedRealtimeNanos() - fix.elapsedRealtimeNanos) / 1_000_000
+                LocationQuality.message(age, fix.accuracy)
+            }
+            if (speechReady) speech.speak(locationStatus, TextToSpeech.QUEUE_FLUSH, null, "location-status")
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 30) manager.getCurrentLocation(provider, null, mainExecutor, receive)
+        else receive(manager.getLastKnownLocation(provider))
     }
 
     private fun listen(language: String) {
@@ -104,6 +139,7 @@ class MainActivity : ComponentActivity() {
                         VoiceCommand.Alternate -> { navigation = navigation.blockEdge("junction", "north"); screen = "navigate"; speak(navigation.spokenSummary()) }
                         VoiceCommand.Pause -> { navigation = navigation.pause(); speak(navigation.spokenSummary()) }
                         VoiceCommand.Resume -> { navigation = navigation.resume(); speak(navigation.spokenSummary()) }
+                        VoiceCommand.WhereAmI -> requestCurrentLocation()
                         is VoiceCommand.ConfirmCheckpoint -> { navigation = navigation.confirmNode(command.node); screen = "navigate"; speak(navigation.spokenSummary()) }
                         VoiceCommand.Repeat -> if (screen == "navigate") speak(navigation.spokenSummary()) else if (lastSpoken.isNotBlank()) speak(lastSpoken)
                         VoiceCommand.Stop -> { speech.stop(); navigation = navigation.stop(); screen = "home"; speechStatus = "Guidance stopped" }
@@ -159,6 +195,7 @@ class MainActivity : ComponentActivity() {
                                     Button(onClick = { screen = "settings" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Settings") }
                                 }
                                 Text("Camera observations cannot establish a clear path.", color = AccessPathColors.muted)
+                                if (locationStatus != "Location not requested") Text(locationStatus, color = AccessPathColors.muted)
                             }
                             "facilities" -> {
                                 Text(label("Facilities", "வசதிகள்"), style = MaterialTheme.typography.h5)

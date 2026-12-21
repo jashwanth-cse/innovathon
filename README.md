@@ -1,5 +1,7 @@
 # AccessPath review prototype
 
+The current consumer build uses a light cyan theme. Its sample venue session supports spoken destination selection, explicit sample checkpoint confirmation, pause, resume, repeat, blocked-edge reroute, and stop. The sample map is illustrative and does not provide verified turns. “Where am I?” requests a device-local GPS fix and reports accuracy/freshness; it does not create an outdoor route. Real pedestrian routing awaits a free-tier `ACCESSPATH_ORS_API_KEY` and physical validation.
+
 Android assistive prototype for a controlled, stationary demonstration. It does not establish a clear path, locate the user indoors, verify accessibility, or replace a cane, guide dog, or sighted support.
 
 ## Build and install
