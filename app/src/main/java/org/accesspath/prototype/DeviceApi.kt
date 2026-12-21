@@ -14,7 +14,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** API credentials are entered on the phone and encrypted with a device Keystore key. */
+/** Saved device credentials take precedence over optional debug-build demo credentials. */
 class DeviceApi(private val context: Context) {
     private val preferences = context.getSharedPreferences("accesspath_api_credentials", Context.MODE_PRIVATE)
     private val alias = "accesspath_api_key_v1"
@@ -41,14 +41,22 @@ class DeviceApi(private val context: Context) {
     fun hasKey(name: String) = key(name) != null
 
     private fun key(name: String): String? {
-        return try {
-        val stored = preferences.getString(name, null) ?: return null
-        val payload = Base64.decode(stored, Base64.NO_WRAP)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, payload.copyOfRange(0, 12)))
-        }
-        String(cipher.doFinal(payload.copyOfRange(12, payload.size)), Charsets.UTF_8)
+        val saved = try {
+            val stored = preferences.getString(name, null)
+            if (stored != null) {
+                val payload = Base64.decode(stored, Base64.NO_WRAP)
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+                    init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, payload.copyOfRange(0, 12)))
+                }
+                String(cipher.doFinal(payload.copyOfRange(12, payload.size)), Charsets.UTF_8)
+            } else null
         } catch (_: Exception) { null }
+        if (saved != null) return saved
+        return when (name) {
+            "gemini" -> BuildConfig.DEMO_GEMINI_API_KEY.takeIf { it.isNotBlank() }
+            "ors" -> BuildConfig.DEMO_ORS_API_KEY.takeIf { it.isNotBlank() }
+            else -> null
+        }
     }
 
     private fun post(url: String, apiKey: String, body: JSONObject, header: String, timeoutMs: Int = 22_000): JSONObject {

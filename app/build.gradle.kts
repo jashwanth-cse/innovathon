@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+fun quotedBuildValue(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "org.accesspath.prototype"
     compileSdk = 35
@@ -13,7 +15,17 @@ android {
         versionCode = 1
         versionName = "0.0.1"
     }
-    buildTypes { release { isMinifyEnabled = false } }
+    buildTypes {
+        getByName("debug") {
+            buildConfigField("String", "DEMO_GEMINI_API_KEY", quotedBuildValue(System.getenv("ACCESSPATH_GEMINI_API_KEY") ?: ""))
+            buildConfigField("String", "DEMO_ORS_API_KEY", quotedBuildValue(System.getenv("ACCESSPATH_ORS_API_KEY") ?: ""))
+        }
+        release {
+            isMinifyEnabled = false
+            buildConfigField("String", "DEMO_GEMINI_API_KEY", "\"\"")
+            buildConfigField("String", "DEMO_ORS_API_KEY", "\"\"")
+        }
+    }
     buildFeatures { compose = true; buildConfig = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
