@@ -4,7 +4,17 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Matrix
 import android.graphics.Bitmap
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Bundle
+import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.util.Base64
@@ -16,6 +26,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.Camera
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
@@ -45,15 +60,17 @@ import java.util.concurrent.Executors
 import java.net.HttpURLConnection
 import java.net.URL
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.sqrt
 import org.json.JSONObject
 
-class VisionHarnessActivity : ComponentActivity() {
+class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
     private val executor = Executors.newSingleThreadExecutor()
     private val cloudExecutor = Executors.newSingleThreadExecutor()
     private lateinit var voice: TextToSpeech
     private var cloudEnabled by mutableStateOf(false)
-    private var cloudBusy = false
-    private var lastCloudAt = 0L
+    private val cloudBusy = AtomicBoolean(false)
+    @Volatile private var lastCloudAt = 0L
     private var lastAnnouncement = ""
     private var lastAnnouncementAt = 0L
     private var lastCloudErrorAt = 0L
@@ -76,6 +93,33 @@ class VisionHarnessActivity : ComponentActivity() {
     private var inferenceSamples by mutableStateOf(emptyList<Long>())
     private var tally by mutableStateOf(TrialTally())
     private var lastLoggedAt = 0L
+    private var lastQualityNoticeAt = 0L
+    private var poorFrames = 0
+    private var camera: Camera? = null
+    private val exposureController = AdaptiveExposureController()
+    @Volatile private var exposurePending = false
+    private var lastMetadataLoggedAt = 0L
+    private var captureFramesSinceLog = 0
+    @Volatile private var lastAeState: Int? = null
+    private lateinit var sensors: SensorManager
+    @Volatile private var angularSpeed = 0.0
+    private var torchOn by mutableStateOf(false)
+    private var torchAvailable by mutableStateOf(false)
+    private var lowLightBoostSupported = false
+    private var cameraQualityIssue by mutableStateOf<String?>(null)
+
+    override fun onSensorChanged(event: SensorEvent) {
+        if (event.sensor.type == Sensor.TYPE_GYROSCOPE) {
+            val radians = sqrt(event.values.sumOf { (it * it).toDouble() })
+            angularSpeed = Math.toDegrees(radians)
+        }
+    }
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    override fun onStart() {
+        super.onStart()
+        sensors = getSystemService(SENSOR_SERVICE) as SensorManager
+        sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+    }
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) running = true else message = "Camera permission denied. Open camera again to retry."
@@ -127,6 +171,9 @@ class VisionHarnessActivity : ComponentActivity() {
                                     cloudObservation = if (cloudEnabled) "Observing…" else "Visual assistance paused"
                                 }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(if (cloudEnabled) "Pause" else "Resume") }
                                 Button(onClick = { stopCamera(); finish() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Stop") }
+                                if (torchAvailable && cameraQualityIssue?.contains("dark", ignoreCase = true) == true) {
+                                    Button(onClick = { toggleTorch() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(if (torchOn) "Torch off" else "Torch") }
+                                }
                             }
                         }
                     }
@@ -219,16 +266,60 @@ class VisionHarnessActivity : ComponentActivity() {
                     .setMaxResults(10)
                     .build()
                 detector = ObjectDetector.createFromOptions(this, options)
-                val preview = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
-                val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
+                val selectedInfo = provider.getCameraInfo(CameraSelector.DEFAULT_BACK_CAMERA)
+                val camera2Info = Camera2CameraInfo.from(selectedInfo)
+                val afModes = camera2Info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: intArrayOf()
+                val aeModes = camera2Info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES) ?: intArrayOf()
+                val lowLightMode = if (Build.VERSION.SDK_INT >= 35) CaptureRequest.CONTROL_AE_MODE_ON_LOW_LIGHT_BOOST_BRIGHTNESS_PRIORITY else -1
+                lowLightBoostSupported = Build.VERSION.SDK_INT >= 35 && aeModes.contains(lowLightMode)
+                Log.i("AccessPathCamera", "cameraId=${camera2Info.cameraId} afContinuous=${afModes.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)} lowLightBoostSupported=$lowLightBoostSupported")
+                val previewBuilder = Preview.Builder()
+                val interop = Camera2Interop.Extender(previewBuilder)
+                if (afModes.contains(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)) {
+                    interop.setCaptureRequestOption(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                }
+                interop.setCaptureRequestOption(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO)
+                interop.setCaptureRequestOption(CaptureRequest.CONTROL_AE_MODE, if (lowLightBoostSupported) lowLightMode else CaptureRequest.CONTROL_AE_MODE_ON)
+                interop.setSessionCaptureCallback(object : CameraCaptureSession.CaptureCallback() {
+                    override fun onCaptureCompleted(session: CameraCaptureSession, request: CaptureRequest, result: TotalCaptureResult) {
+                        lastAeState = result.get(CaptureResult.CONTROL_AE_STATE)
+                        val now = SystemClock.uptimeMillis()
+                        captureFramesSinceLog++
+                        if (now - lastMetadataLoggedAt < 3_000) return
+                        val captureFps = if (lastMetadataLoggedAt > 0) captureFramesSinceLog * 1000 / (now - lastMetadataLoggedAt) else 0
+                        lastMetadataLoggedAt = now
+                        captureFramesSinceLog = 0
+                        Log.i("AccessPathCamera", "captureFps=$captureFps ae=${result.get(CaptureResult.CONTROL_AE_STATE)} af=${result.get(CaptureResult.CONTROL_AF_STATE)} awb=${result.get(CaptureResult.CONTROL_AWB_STATE)} iso=${result.get(CaptureResult.SENSOR_SENSITIVITY)} shutterNs=${result.get(CaptureResult.SENSOR_EXPOSURE_TIME)}")
+                    }
+                })
+                val preview = previewBuilder.build().also { it.surfaceProvider = view.surfaceProvider }
+                val resolution = ResolutionSelector.Builder().setResolutionStrategy(ResolutionStrategy(android.util.Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build()
+                val analysis = ImageAnalysis.Builder()
+                    .setResolutionSelector(resolution)
+                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
                 analysis.setAnalyzer(executor) { image ->
                     try {
+                        val y = image.planes[0]
+                        val quality = AdaptiveVisionEngine.analyze(y.buffer, image.width, image.height, y.rowStride, y.pixelStride, angularSpeed)
+                        val capturedAt = SystemClock.uptimeMillis()
+                        maybeAdjustExposure(quality, capturedAt)
+                        poorFrames = if (quality.issue == null) 0 else poorFrames + 1
+                        if (poorFrames >= 2 && consumer && cloudEnabled && capturedAt - lastQualityNoticeAt > 8_000) {
+                            lastQualityNoticeAt = capturedAt
+                            runOnUiThread {
+                                cameraQualityIssue = quality.issue
+                                cloudObservation = quality.issue ?: "Camera view unclear."
+                                voice.speak(cloudObservation, TextToSpeech.QUEUE_FLUSH, null, "quality-warning")
+                            }
+                        } else if (quality.issue == null && cameraQualityIssue != null) runOnUiThread { cameraQualityIssue = null }
                         val raw = image.toBitmap()
                         try {
                             val rotation = image.imageInfo.rotationDegrees
                             val bitmap = if (rotation == 0) raw else android.graphics.Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
                             try {
-                                maybeSendCloudFrame(bitmap)
+                                if (poorFrames < 2) maybeSendCloudFrame(bitmap)
                                 val started = SystemClock.uptimeMillis()
                                 val result = detector?.detect(BitmapImageBuilder(bitmap).build())
                                 val now = SystemClock.uptimeMillis()
@@ -246,6 +337,7 @@ class VisionHarnessActivity : ComponentActivity() {
                                     val supported = VisionLogic.visible(values, "All", now)
                                     val labels = if (supported.isEmpty()) "none" else supported.joinToString(",") { "${it.label}:${(it.confidence * 100).toInt()}" }
                                     Log.i("AccessPathM01", "timeMs=$now labels=$labels inferenceMs=${now - started}")
+                                    Log.i("AccessPathCamera", "analysis=${image.width}x${image.height} format=${image.format} yRowStride=${y.rowStride} yPixelStride=${y.pixelStride} rotation=$rotation mean=${quality.meanLuma.toInt()} dark=${"%.3f".format(quality.darkFraction)} clip=${"%.3f".format(quality.clippedFraction)} contrast=${quality.contrast} lapVar=${quality.laplacianVariance.toInt()} gyroDps=${quality.angularSpeedDegreesPerSecond.toInt()}")
                                     lastLoggedAt = now
                                 }
                                 runOnUiThread {
@@ -267,7 +359,9 @@ class VisionHarnessActivity : ComponentActivity() {
                     } finally { image.close() }
                 }
                 provider.unbindAll()
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                torchAvailable = camera?.cameraInfo?.hasFlashUnit() == true
+                Log.i("AccessPathCamera", "exposureRange=${camera?.cameraInfo?.exposureState?.exposureCompensationRange} exposureStep=${camera?.cameraInfo?.exposureState?.exposureCompensationStep}")
                 cameraProvider = provider
                 opening = false
                 message = "Camera running; observations are unverified"
@@ -279,30 +373,74 @@ class VisionHarnessActivity : ComponentActivity() {
         }, ContextCompat.getMainExecutor(this))
     }
 
+    private fun maybeAdjustExposure(quality: FrameQuality, now: Long) {
+        val active = camera ?: return
+        if (exposurePending || quality.angularSpeedDegreesPerSecond > 10.0) return
+        if (lastAeState != CaptureResult.CONTROL_AE_STATE_CONVERGED) return
+        val state = active.cameraInfo.exposureState
+        if (!state.isExposureCompensationSupported) return
+        val range = state.exposureCompensationRange
+        val next = exposureController.nextIndex(quality, state.exposureCompensationIndex, range.lower, range.upper, state.exposureCompensationStep.toDouble(), now) ?: return
+        exposurePending = true
+        val future = active.cameraControl.setExposureCompensationIndex(next)
+        future.addListener({
+            try { future.get(); Log.i("AccessPathCamera", "evIndex=$next") }
+            catch (error: Exception) { Log.w("AccessPathCamera", "exposureAdjustmentFailed=${error.javaClass.simpleName}") }
+            exposurePending = false
+        }, ContextCompat.getMainExecutor(this))
+    }
+
     private fun stopCamera() {
         cloudEnabled = false
         running = false
         opening = false
         cameraProvider?.unbindAll()
         cameraProvider = null
+        camera?.cameraControl?.enableTorch(false)
+        camera = null
+        torchOn = false
+        cameraQualityIssue = null
         detector?.close()
         detector = null
         detections = emptyList()
         message = "Camera stopped"
     }
 
-    override fun onStop() { stopCamera(); super.onStop() }
+    override fun onStop() { sensors.unregisterListener(this); stopCamera(); super.onStop() }
+    private fun toggleTorch() {
+        val active = camera ?: return
+        if (!torchAvailable) return
+        val next = !torchOn
+        active.cameraControl.enableTorch(next).addListener({ torchOn = next }, ContextCompat.getMainExecutor(this))
+    }
     private fun maybeSendCloudFrame(bitmap: Bitmap) {
         val now = SystemClock.uptimeMillis()
-        if (!cloudEnabled || cloudBusy || now - lastCloudAt < 5000L) return
+        if (!cloudEnabled || now - lastCloudAt < 5000L || !cloudBusy.compareAndSet(false, true)) return
         lastCloudAt = now
-        cloudBusy = true
         val sampledTarget = target
-        val sample = Bitmap.createScaledBitmap(bitmap, 480, (bitmap.height * 480f / bitmap.width).toInt().coerceAtLeast(1), true)
-        val bytes = ByteArrayOutputStream().use { stream -> sample.compress(Bitmap.CompressFormat.JPEG, 60, stream); stream.toByteArray() }
-        sample.recycle()
+        val frame = try { bitmap.copy(Bitmap.Config.ARGB_8888, false) } catch (_: Exception) { null }
+        if (frame == null) { cloudBusy.set(false); return }
         cloudExecutor.execute {
             val observation = try {
+                val maxEdge = maxOf(frame.width, frame.height)
+                val scale = minOf(1f, 1280f / maxEdge)
+                val sample = if (scale == 1f) frame else Bitmap.createScaledBitmap(frame, (frame.width * scale).toInt().coerceAtLeast(1), (frame.height * scale).toInt().coerceAtLeast(1), true)
+                var bytes = try { ByteArrayOutputStream().use { stream -> sample.compress(Bitmap.CompressFormat.JPEG, 88, stream); stream.toByteArray() } }
+                    finally { if (sample !== frame) sample.recycle() }
+                var sentWidth = (frame.width * scale).toInt()
+                var sentHeight = (frame.height * scale).toInt()
+                var sentQuality = 88
+                if (bytes.size > 900_000) {
+                    val smallerScale = minOf(1f, 960f / maxEdge)
+                    val smaller = Bitmap.createScaledBitmap(frame, (frame.width * smallerScale).toInt().coerceAtLeast(1), (frame.height * smallerScale).toInt().coerceAtLeast(1), true)
+                    bytes = try { ByteArrayOutputStream().use { stream -> smaller.compress(Bitmap.CompressFormat.JPEG, 85, stream); stream.toByteArray() } }
+                        finally { if (smaller !== frame) smaller.recycle() }
+                    sentWidth = (frame.width * smallerScale).toInt()
+                    sentHeight = (frame.height * smallerScale).toInt()
+                    sentQuality = 85
+                }
+                Log.i("AccessPathCloud", "jpegWidth=$sentWidth jpegHeight=$sentHeight jpegBytes=${bytes.size} quality=$sentQuality")
+                if (bytes.size > 900_000) throw IllegalStateException("Image too large")
                 val connection = (URL("http://127.0.0.1:8765/vision").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"; doOutput = true; connectTimeout = 4000; readTimeout = 15000
                     setRequestProperty("Content-Type", "application/json")
@@ -310,19 +448,24 @@ class VisionHarnessActivity : ComponentActivity() {
                 try {
                     val request = JSONObject().put("target", sampledTarget).put("image", Base64.encodeToString(bytes, Base64.NO_WRAP))
                     connection.outputStream.use { it.write(request.toString().toByteArray()) }
-                    if (connection.responseCode !in 200..299) throw IllegalStateException("Cloud service error")
+                    if (connection.responseCode !in 200..299) throw IllegalStateException("Cloud HTTP ${connection.responseCode}")
                     JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                 } finally { connection.disconnect() }
-            } catch (_: Exception) { null }
+            } catch (error: Exception) {
+                Log.w("AccessPathCloud", "visionRequestFailed=${error.javaClass.simpleName}")
+                null
+            } finally { frame.recycle() }
             runOnUiThread {
-                cloudBusy = false
-                if (running && cloudEnabled && SystemClock.uptimeMillis() - now < 20000L) {
+                cloudBusy.set(false)
+                val elapsed = SystemClock.uptimeMillis() - now
+                Log.i("AccessPathCloud", "visionResponseMs=$elapsed accepted=${elapsed < 10000L && running && cloudEnabled}")
+                if (running && cloudEnabled && elapsed < 10000L) {
                     val spoken = observation?.optString("speech")?.takeIf { it.isNotBlank() }
-                    cloudObservation = spoken ?: "Visual assistance reconnecting. Camera preview remains active."
+                    cloudObservation = spoken ?: "Camera preview live. Visual description unavailable."
                     if (spoken == null) {
                         lastCloudAt = SystemClock.uptimeMillis() + 10000L
                         if (SystemClock.uptimeMillis() - lastCloudErrorAt > 30000L) {
-                            voice.speak("Visual assistance unavailable. Retrying.", TextToSpeech.QUEUE_FLUSH, null, "cloud-error")
+                            voice.speak("Visual description unavailable. Pause and assess.", TextToSpeech.QUEUE_FLUSH, null, "cloud-error")
                             lastCloudErrorAt = SystemClock.uptimeMillis()
                         }
                     } else if (spoken != lastAnnouncement && SystemClock.uptimeMillis() - lastAnnouncementAt > 6000L) {

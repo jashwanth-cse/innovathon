@@ -345,7 +345,7 @@ class MainActivity : ComponentActivity() {
                             }
                             "assistant" -> {
                                 Text(label("AI assistant", "AI உதவியாளர்"), style = MaterialTheme.typography.h5)
-                                StatusCard(label("Optional text-only demo. Your typed question is sent to Gemini through the local computer proxy only when you tap Ask. The API key stays on the computer.", "உரை கேள்வி மட்டும் அனுப்பப்படும். கேமரா அல்லது குரல் அனுப்பப்படாது."))
+                                StatusCard(label("Ask a general question. Your text is sent to a cloud AI service only when you tap Ask.", "நீங்கள் கேட்கும்போது உரை மட்டும் மேக AI சேவைக்கு அனுப்பப்படும்."))
                                 OutlinedTextField(value = aiPrompt, onValueChange = { aiPrompt = it.take(500) }, label = { Text(label("Type a question", "கேள்வியை எழுதுங்கள்")) }, modifier = Modifier.fillMaxWidth(), maxLines = 4)
                                 PrimaryAction(if (aiBusy) "Working…" else label("Ask AI", "AI யிடம் கேளுங்கள்"), "Send typed text") {
                                     if (!aiBusy && aiPrompt.isNotBlank()) {
@@ -365,9 +365,9 @@ class MainActivity : ComponentActivity() {
                                                     connection.outputStream.use { it.write(JSONObject().put("prompt", question).toString().toByteArray()) }
                                                     val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
                                                     val body = stream.bufferedReader().use { it.readText() }
-                                                    JSONObject(body).optString("answer", JSONObject(body).optString("error", "AI unavailable"))
+                                                    if (connection.responseCode in 200..299) JSONObject(body).optString("answer", "Answer unavailable. Please try again.") else "Answer unavailable. Please try again."
                                                 } finally { connection.disconnect() }
-                                            } catch (_: Exception) { "Local AI proxy unavailable. Check USB connection and proxy." }
+                                            } catch (_: Exception) { "Answer unavailable. Please try again later." }
                                             runOnUiThread { aiResponse = answer; aiBusy = false }
                                         }.start()
                                     }

@@ -46,19 +46,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(503, {"error": "Local AI proxy is unavailable."})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if length < 1 or length > (500000 if self.path == "/vision" else 2048):
+            if length < 1 or length > (1250000 if self.path == "/vision" else 2048):
                 return self.reply(400, {"error": "Question is too long."})
             incoming = json.loads(self.rfile.read(length))
             if self.path == "/vision":
                 image = incoming.get("image", "")
                 target = incoming.get("target", "All")
-                if target not in ("All", "person", "chair", "bottle", "backpack", "cup") or len(image) > 400000:
+                if target not in ("All", "person", "chair", "bottle", "backpack", "cup") or len(image) > 1200000:
                     return self.reply(400, {"error": "Invalid image request."})
                 try:
                     raw = base64.b64decode(image, validate=True)
                 except ValueError:
                     return self.reply(400, {"error": "Invalid image encoding."})
-                if not raw.startswith(b"\xff\xd8") or len(raw) > 300000:
+                if not raw.startswith(b"\xff\xd8") or len(raw) > 900000:
                     return self.reply(400, {"error": "Expected a small JPEG frame."})
                 prompt = ("Analyze ONLY this camera frame. Return JSON with keys visible (boolean), object, position, hazard, uncertain, speech. "
                           "Position is left/center/right/unknown. Hazard is potential/none/unknown. "
