@@ -1,5 +1,14 @@
 # Vali Thunai
 
+## Make a venue map
+
+1. Search for your venue in the map search box and select the result.
+2. Choose **Draw walking path**, **Add a place**, or **Draw building** in the right panel. The editor map opens automatically. Click to add points; double-click to finish a path or building. For a place, click once.
+3. Name the new item and choose its type, then press **Done**.
+4. Choose **Preview & publish**. Sign in with Google, review the map, and press **Publish venue**. You can also save a draft before publishing.
+
+Accessibility information is owner reported and unverified. Do not use the map as a sole navigation aid.
+
 Standalone map editor for owner-reported venue accessibility data. The Android app remains unchanged. Published packs are suggestions for review, not proof of a safe or accessible route.
 
 ## Local setup
