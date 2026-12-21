@@ -76,6 +76,10 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
     private var lastCloudErrorAt = 0L
     @Volatile private var lastCloudSpeechFrameAt = 0L
     private var cloudObservation by mutableStateOf("Cloud vision off")
+    @Volatile private var cloudHealthy = false
+    private var lastLocalAnnouncementAt = 0L
+    private val autoTorch = AutoTorchController()
+    @Volatile private var torchPending = false
     private var consumer = false
     private var cameraProvider: ProcessCameraProvider? = null
     private var opening = false
@@ -171,9 +175,6 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                                     cloudObservation = if (cloudEnabled) "Observing…" else "Visual assistance paused"
                                 }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(if (cloudEnabled) "Pause" else "Resume") }
                                 Button(onClick = { stopCamera(); finish() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Stop") }
-                                if (torchAvailable && cameraQualityIssue?.contains("dark", ignoreCase = true) == true) {
-                                    Button(onClick = { toggleTorch() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(if (torchOn) "Torch off" else "Torch") }
-                                }
                             }
                         }
                     }
@@ -305,6 +306,7 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                         val quality = AdaptiveVisionEngine.analyze(y.buffer, image.width, image.height, y.rowStride, y.pixelStride, angularSpeed)
                         val capturedAt = SystemClock.uptimeMillis()
                         maybeAdjustExposure(quality, capturedAt)
+                        maybeAdjustTorch(quality, capturedAt)
                         poorFrames = if (quality.issue == null) 0 else poorFrames + 1
                         if (poorFrames >= 2 && consumer && cloudEnabled && capturedAt - lastQualityNoticeAt > 8_000) {
                             lastQualityNoticeAt = capturedAt
@@ -345,6 +347,7 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                                         frameWidth = bitmap.width
                                         frameHeight = bitmap.height
                                         detections = values
+                                        if (consumer && cloudEnabled && !cloudHealthy && cameraQualityIssue == null) announceLocalObservation(values, now)
                                         measuredFrames += 1
                                         lastInferenceMs = now - started
                                         if (firstFrameMs == 0L) firstFrameMs = now
@@ -399,6 +402,9 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
         camera?.cameraControl?.enableTorch(false)
         camera = null
         torchOn = false
+        torchPending = false
+        autoTorch.reset()
+        cloudHealthy = false
         cameraQualityIssue = null
         detector?.close()
         detector = null
@@ -412,6 +418,31 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
         if (!torchAvailable) return
         val next = !torchOn
         active.cameraControl.enableTorch(next).addListener({ torchOn = next }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun maybeAdjustTorch(quality: FrameQuality, now: Long) {
+        if (!consumer || !torchAvailable || torchPending || quality.angularSpeedDegreesPerSecond > 15.0) return
+        val active = camera ?: return
+        val next = autoTorch.next(quality, torchOn, now) ?: return
+        torchPending = true
+        val future = active.cameraControl.enableTorch(next)
+        future.addListener({
+            try { future.get(); torchOn = next; Log.i("AccessPathCamera", "autoTorch=$next") }
+            catch (error: Exception) { Log.w("AccessPathCamera", "autoTorchFailed=${error.javaClass.simpleName}") }
+            torchPending = false
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun announceLocalObservation(values: List<VisionDetection>, now: Long) {
+        val visible = VisionLogic.visible(values, target, now)
+        val best = visible.maxByOrNull { it.confidence } ?: return
+        val phrase = "Possible ${best.label} ${VisionLogic.horizontalPosition(best.box)}."
+        cloudObservation = phrase
+        if (phrase != lastAnnouncement && now - lastLocalAnnouncementAt >= 6_000L) {
+            voice.speak(phrase, TextToSpeech.QUEUE_FLUSH, null, "local-observation")
+            lastAnnouncement = phrase
+            lastLocalAnnouncementAt = now
+        }
     }
     private fun maybeSendCloudFrame(bitmap: Bitmap) {
         val now = SystemClock.uptimeMillis()
@@ -461,11 +492,13 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                 Log.i("AccessPathCloud", "visionResponseMs=$elapsed accepted=${elapsed < 10000L && running && cloudEnabled}")
                 if (running && cloudEnabled && elapsed < 10000L) {
                     val spoken = observation?.optString("speech")?.takeIf { it.isNotBlank() }
-                    cloudObservation = spoken ?: "Camera preview live. Visual description unavailable."
+                    cloudHealthy = spoken != null
+                    if (spoken != null) cloudObservation = spoken
                     if (spoken == null) {
-                        lastCloudAt = SystemClock.uptimeMillis() + 10000L
-                        if (SystemClock.uptimeMillis() - lastCloudErrorAt > 30000L) {
-                            voice.speak("Visual description unavailable. Pause and assess.", TextToSpeech.QUEUE_FLUSH, null, "cloud-error")
+                        val fallback = VisionLogic.visible(detections, target, SystemClock.uptimeMillis())
+                        if (fallback.isEmpty()) cloudObservation = "Camera view active. No reliable object description yet."
+                        if (fallback.isEmpty() && SystemClock.uptimeMillis() - lastCloudErrorAt > 30000L) {
+                            voice.speak("Camera view active. Pause and assess if guidance is needed.", TextToSpeech.QUEUE_FLUSH, null, "cloud-error")
                             lastCloudErrorAt = SystemClock.uptimeMillis()
                         }
                     } else if (spoken != lastAnnouncement && SystemClock.uptimeMillis() - lastAnnouncementAt > 6000L) {
