@@ -27,6 +27,7 @@ import androidx.compose.material.Button
 import androidx.compose.material.Card
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
+import androidx.compose.material.darkColors
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -55,6 +56,7 @@ class VisionHarnessActivity : ComponentActivity() {
     private var lastCloudAt = 0L
     private var lastAnnouncement = ""
     private var lastAnnouncementAt = 0L
+    private var lastCloudErrorAt = 0L
     private var cloudObservation by mutableStateOf("Cloud vision off")
     private var consumer = false
     private var cameraProvider: ProcessCameraProvider? = null
@@ -83,9 +85,10 @@ class VisionHarnessActivity : ComponentActivity() {
         voice = TextToSpeech(this) { }
         consumer = intent.getBooleanExtra("consumer", false)
         target = intent.getStringExtra("target")?.takeIf { it in VisionLogic.targets } ?: "All"
+        if (consumer) cloudObservation = "Visual assistance needs camera consent in Settings."
         if (consumer && getSharedPreferences("accesspath_preferences", MODE_PRIVATE).getBoolean("cloud_vision_consent", false)) {
             cloudEnabled = true
-            cloudObservation = "Observing surroundings…"
+            cloudObservation = if (target == "All") "Observing…" else "Looking for $target…"
         }
         if (intent.getBooleanExtra("autoStart", false)) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) running = true
@@ -94,6 +97,7 @@ class VisionHarnessActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             if (consumer) {
+                MaterialTheme(colors = darkColors(primary = Color(0xFFC6FF00), onPrimary = Color.Black, background = Color(0xFF101110), surface = Color(0xFF242624))) {
                 Box(Modifier.fillMaxSize().background(Color(0xFF101110))) {
                     AndroidView(factory = { PreviewView(it).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }, update = { view ->
                         if (running && cameraProvider == null && !opening) startCamera(view)
@@ -101,23 +105,22 @@ class VisionHarnessActivity : ComponentActivity() {
                     Card(backgroundColor = Color(0xE6242624), shape = RoundedCornerShape(22.dp), modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp).fillMaxWidth()) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(if (target == "All") "EXPLORE" else "FIND ${target.uppercase()}", color = Color(0xFFC6FF00), style = MaterialTheme.typography.h6)
-                            Text(if (cloudEnabled) "AI observing • sampled images sent to Gemini" else "AI paused • camera stays on device", color = Color.White)
+                            Text(if (cloudEnabled) "Observing" else "Visual assistance paused", color = Color.White)
                         }
                     }
                     Card(backgroundColor = Color(0xEE181A18), shape = RoundedCornerShape(22.dp), modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).fillMaxWidth()) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(cloudObservation, color = Color.White, style = MaterialTheme.typography.h6)
-                            if (!cloudEnabled) Button(onClick = {
-                                cloudEnabled = true
-                                getSharedPreferences("accesspath_preferences", MODE_PRIVATE).edit().putBoolean("cloud_vision_consent", true).apply()
-                                cloudObservation = "Observing surroundings…"
-                            }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Start AI camera • send sampled images") }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(onClick = { cloudEnabled = false; cloudObservation = "AI paused" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Pause AI") }
+                                Button(onClick = {
+                                    cloudEnabled = !cloudEnabled && getSharedPreferences("accesspath_preferences", MODE_PRIVATE).getBoolean("cloud_vision_consent", false)
+                                    cloudObservation = if (cloudEnabled) "Observing…" else "Visual assistance paused"
+                                }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(if (cloudEnabled) "Pause" else "Resume") }
                                 Button(onClick = { stopCamera(); finish() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Stop") }
                             }
                         }
                     }
+                }
                 }
                 return@setContent
             }
@@ -305,9 +308,14 @@ class VisionHarnessActivity : ComponentActivity() {
                 cloudBusy = false
                 if (running && cloudEnabled && SystemClock.uptimeMillis() - now < 20000L) {
                     val spoken = observation?.optString("speech")?.takeIf { it.isNotBlank() }
-                    cloudObservation = spoken ?: "Cloud vision unavailable. Visual assistance has stopped; local camera preview remains."
-                    if (spoken == null) cloudEnabled = false
-                    else if (spoken != lastAnnouncement && SystemClock.uptimeMillis() - lastAnnouncementAt > 6000L) {
+                    cloudObservation = spoken ?: "Visual assistance reconnecting. Camera preview remains active."
+                    if (spoken == null) {
+                        lastCloudAt = SystemClock.uptimeMillis() + 10000L
+                        if (SystemClock.uptimeMillis() - lastCloudErrorAt > 30000L) {
+                            voice.speak("Visual assistance unavailable. Retrying.", TextToSpeech.QUEUE_FLUSH, null, "cloud-error")
+                            lastCloudErrorAt = SystemClock.uptimeMillis()
+                        }
+                    } else if (spoken != lastAnnouncement && SystemClock.uptimeMillis() - lastAnnouncementAt > 6000L) {
                         voice.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "cloud-observation")
                         lastAnnouncement = spoken
                         lastAnnouncementAt = SystemClock.uptimeMillis()

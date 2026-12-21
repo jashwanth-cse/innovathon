@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.*
 import androidx.compose.runtime.*
@@ -65,8 +66,10 @@ class MainActivity : ComponentActivity() {
             var screen by remember { mutableStateOf(if (welcomed) "home" else "welcome") }
             var destination by remember { mutableStateOf("restroom") }
             var simulatedBlock by remember { mutableStateOf(false) }
+            var showDestinations by remember { mutableStateOf(false) }
             var slowSpeech by remember { mutableStateOf(settings.getBoolean("slow_speech", false)) }
             var vibration by remember { mutableStateOf(settings.getBoolean("vibration", true)) }
+            var cloudConsent by remember { mutableStateOf(settings.getBoolean("cloud_vision_consent", false)) }
             var aiPrompt by remember { mutableStateOf("") }
             var aiResponse by remember { mutableStateOf("Text-only AI demo requires the local proxy on your computer.") }
             var aiBusy by remember { mutableStateOf(false) }
@@ -90,8 +93,8 @@ class MainActivity : ComponentActivity() {
                     val command = VoiceCommandRouter.parse(heardCommand)
                     heardCommand = ""
                     when (command) {
-                        VoiceCommand.Explore -> { speak("Opening camera observations. Keep the phone stationary."); openVision() }
-                        is VoiceCommand.Find -> { speak("Looking for ${command.target}. Detection is experimental."); openVision(command.target) }
+                        VoiceCommand.Explore -> { speech.stop(); openVision() }
+                        is VoiceCommand.Find -> { speech.stop(); openVision(command.target) }
                         is VoiceCommand.Route -> { destination = command.destination; screen = "navigate"; speak("Opening a simulated route to ${command.destination}. Confirm your position with a sighted person.") }
                         VoiceCommand.Facilities -> { screen = "facilities"; speak("Opening sample facilities.") }
                         VoiceCommand.Alternate -> { simulatedBlock = true; screen = "navigate"; speak("Showing an illustrative alternative route for a simulated corridor block.") }
@@ -113,9 +116,8 @@ class MainActivity : ComponentActivity() {
                                 Text("AccessPath", style = MaterialTheme.typography.h4, color = deepTeal, fontWeight = FontWeight.Bold)
                             }
                         }
-                        if (screen != "welcome") {
+                        if (screen != "welcome" && screen != "home") {
                             PrimaryAction(if (listening) "Listening…" else label("●  Speak a command", "●  கட்டளை பேசுங்கள்"), "Open device speech recognition") { listen(language) }
-                            Text("Tap to speak • Device speech service may use network • No background listening", color = Color(0xFFA8ADA8))
                         }
                         when (screen) {
                             "welcome" -> {
@@ -125,24 +127,31 @@ class MainActivity : ComponentActivity() {
                                 Text(label("Assistive prototype. Keep using your cane, guide dog, or sighted support.", "இது ஒரு உதவி முன்மாதிரி. வழக்கமான நடமாட்ட உதவியைத் தொடர்ந்து பயன்படுத்தவும்."))
                                 PrimaryAction("English", "Hear English") { language = "en"; settings.edit().putString("language", language).apply(); speak("English selected") }
                                 PrimaryAction("தமிழ்", "தமிழில் கேளுங்கள்") { language = "ta"; settings.edit().putString("language", language).apply(); speak("தமிழ் தேர்ந்தெடுக்கப்பட்டது") }
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text("Allow cloud camera descriptions", modifier = Modifier.weight(1f))
+                                    Switch(checked = cloudConsent, onCheckedChange = { cloudConsent = it; settings.edit().putBoolean("cloud_vision_consent", it).apply() })
+                                }
+                                Text("When enabled, sampled camera images are sent to Gemini through your computer while Explore or Find is active.", color = Color(0xFFA8ADA8))
                                 PrimaryAction(label("Continue", "தொடரவும்"), label("Open home", "முகப்பைத் திறக்கவும்")) {
                                     welcomed = true; settings.edit().putBoolean("welcomed", true).apply(); screen = "home"
                                 }
                             }
                             "home" -> {
+                                Spacer(Modifier.height(48.dp))
+                                Text(label("Ready to listen", "கேட்கத் தயார்"), style = MaterialTheme.typography.h5, color = ink)
                                 Spacer(Modifier.height(24.dp))
-                                Text(label("Ready when you are", "உங்களுக்காகத் தயார்"), style = MaterialTheme.typography.h4, fontWeight = FontWeight.Bold)
-                                Text(label("Speak naturally or choose an action", "பேசுங்கள் அல்லது ஒரு செயலைத் தேர்ந்தெடுங்கள்"), color = Color(0xFFA8ADA8))
-                                Spacer(Modifier.height(20.dp))
-                                PrimaryAction(label("Explore surroundings", "சுற்றுப்புறத்தை ஆராயுங்கள்"), "Open live camera") { openVision() }
-                                PrimaryAction(label("Find a bottle", "பாட்டிலைத் தேடுங்கள்"), "Open bottle camera") { openVision("bottle") }
-                                PrimaryAction(label("Find a facility", "வசதியைக் கண்டறியுங்கள்"), "Open sample facilities") { screen = "facilities" }
-                                PrimaryAction(label("Sample venue map", "மாதிரி இட வரைபடம்"), "Open sample route") { screen = "navigate" }
+                                Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                                    Button(onClick = { listen(language) }, modifier = Modifier.size(220.dp), shape = CircleShape) {
+                                        Text(if (listening) "Listening…" else "●\nSpeak", style = MaterialTheme.typography.h5)
+                                    }
+                                }
+                                Spacer(Modifier.height(24.dp))
+                                Text("Try “Explore my surroundings” or “Find my water bottle.”", color = Color(0xFFA8ADA8))
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Button(onClick = { screen = "assistant" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Ask AI") }
+                                    Button(onClick = { speech.stop(); speechStatus = "Stopped" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Stop") }
                                     Button(onClick = { screen = "settings" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Settings") }
                                 }
-                                Text("Sample routes are illustrative. Camera observations cannot establish a clear path.", color = Color(0xFFA8ADA8))
+                                Text("Camera observations cannot establish a clear path.", color = Color(0xFFA8ADA8))
                             }
                             "facilities" -> {
                                 Text(label("Facilities", "வசதிகள்"), style = MaterialTheme.typography.h5)
@@ -152,28 +161,27 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             "navigate" -> {
-                                Text(label("Sample venue route", "மாதிரி இட வழி"), style = MaterialTheme.typography.h5)
-                                StatusCard(SampleVenue.disclaimer)
-                                Text(label("Start: Main entrance (simulated)", "தொடக்கம்: முதன்மை நுழைவாயில் (உருவகம்)"))
-                                Text(label("Destination", "செல்லுமிடம்"), style = MaterialTheme.typography.h6)
-                                SampleVenue.facilities.forEach { node ->
-                                    Button(onClick = { destination = node.id }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(node.name) }
-                                }
+                                Text("SAMPLE VENUE • POSITION UNVERIFIED", color = deepTeal)
                                 val blocked = if (simulatedBlock) setOf(VenueEdge("junction", "north", 0).key) else emptySet()
                                 val route = SampleVenue.route("entrance", destination, blocked)
                                 if (route == null) Text("No route in this sample map. Guidance paused.", color = deepTeal)
                                 else {
-                                    Text("Illustrative route: ${route.meters} map metres", fontWeight = FontWeight.Bold)
-                                    route.nodes.forEachIndexed { index, node -> Text("${index + 1}. ${node.name}") }
+                                    Text("${route.nodes.last().name} • ${route.meters} sample map metres", style = MaterialTheme.typography.h5, fontWeight = FontWeight.Bold)
                                     SampleMap(route)
-                                    PrimaryAction(label("Speak route", "வழியைக் கேளுங்கள்"), "Speak illustrative route") {
+                                    Text("Via ${route.nodes.drop(1).dropLast(1).joinToString(" → ") { it.name }}", color = Color(0xFFA8ADA8))
+                                    Button(onClick = {
                                         speak("Illustrative sample route from main entrance to ${route.nodes.last().name}. ${route.nodes.drop(1).joinToString(". Then ") { it.name }}. Confirm your position with a sighted person.")
-                                    }
+                                    }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Hear route") }
                                 }
-                                Button(onClick = { simulatedBlock = !simulatedBlock }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                                    Text(if (simulatedBlock) "Remove simulated corridor block" else "Simulate confirmed north corridor block")
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Button(onClick = { simulatedBlock = !simulatedBlock }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(if (simulatedBlock) "Original sample" else "Alternate sample") }
+                                    Button(onClick = { speech.stop() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Stop") }
                                 }
-                                PrimaryAction(label("Stop guidance", "வழிகாட்டலை நிறுத்து"), "Stop speech") { speech.stop() }
+                                Button(onClick = { showDestinations = !showDestinations }) { Text("Change sample destination") }
+                                if (showDestinations) SampleVenue.facilities.forEach { node ->
+                                    Button(onClick = { destination = node.id; showDestinations = false }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(node.name) }
+                                }
+                                Text("Illustrative only. Confirm your position and venue data with a sighted person.", color = Color(0xFFA8ADA8))
                             }
                             "assistant" -> {
                                 Text(label("AI assistant", "AI உதவியாளர்"), style = MaterialTheme.typography.h5)
@@ -213,6 +221,10 @@ class MainActivity : ComponentActivity() {
                                 PrimaryAction("தமிழ்", "தமிழைத் தேர்ந்தெடுக்கவும்") { language = "ta"; settings.edit().putString("language", language).apply() }
                                 PrimaryAction(if (slowSpeech) "Speech speed: slow" else "Speech speed: normal", "Change speech speed") { slowSpeech = !slowSpeech; settings.edit().putBoolean("slow_speech", slowSpeech).apply() }
                                 PrimaryAction(if (vibration) "Vibration preference: on" else "Vibration preference: off", "Change vibration preference") { vibration = !vibration; settings.edit().putBoolean("vibration", vibration).apply() }
+                                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Text("Cloud camera descriptions", modifier = Modifier.weight(1f))
+                                    Switch(checked = cloudConsent, onCheckedChange = { cloudConsent = it; settings.edit().putBoolean("cloud_vision_consent", it).apply() })
+                                }
                                 Text("Optional text AI uses the local proxy. Device speech recognition may use its own network service. Camera is processed on-device in this build.")
                                 Text("This prototype cannot confirm a clear path, exact distance, or your indoor position. It does not replace a cane or guide dog.")
                                 if (BuildConfig.DEBUG) Button(onClick = { screen = "lab" }) { Text("Developer test lab") }
@@ -231,6 +243,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStop() { speech.stop(); super.onStop() }
     override fun onDestroy() { speech.stop(); speech.shutdown(); super.onDestroy() }
 }
 

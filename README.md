@@ -20,7 +20,7 @@ The dark home screen has a **Speak a command** control. It launches the phone's 
 ## Optional text AI demo
 
 In the **Ask AI** screen, only text a user types and explicitly sends goes to Gemini. The key stays on the computer. Microphone and location are not sent through this proxy. The computer and phone must stay connected by USB.
-The full-screen camera view asks for **Start AI camera** on first use and saves that choice. When enabled, small JPEG frames are sent through the same local proxy to Gemini no more than once every five seconds; no raw frame is saved. **Pause AI** stops uploads, and **Stop** closes the camera. Do not include people or private information in view during testing. Cloud descriptions are advisory and cannot establish a clear path. The diagnostic M01 controls remain in the Developer test lab.
+Cloud camera consent is set during onboarding or in Settings. After consent, opening Explore or Find starts sampled Gemini camera descriptions automatically. Small JPEG frames are sent through the local proxy no more than once every five seconds; no raw frame is saved. **Pause** stops uploads, and **Stop** closes the camera. Do not include people or private information in view during testing. Cloud descriptions are advisory and cannot establish a clear path. The diagnostic M01 controls remain in the Developer test lab.
 
 Set the key as a Windows user environment variable named `ACCESSPATH_GEMINI_API_KEY` without putting it in Git. In a new PowerShell session:
 
