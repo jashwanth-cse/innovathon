@@ -15,3 +15,5 @@ Limitations: Firebase web app config unavailable; Auth/Firestore runtime tests B
 Manual test: configure `.env.local`, run the app, load SRIT sample, draw a line/marker/polygon, edit attributes, export `.accesspack`, inspect `schema_version`, save a draft, publish a connected graph, inspect Firestore visibility with separate owner/public accounts, and test 3D preview. Use sighted stationary review; do not navigate from this data.
 
 Next action: obtain Firebase web app ID/API key and cloud provisioning authorization, then validate rules with Firebase emulator and execute browser end-to-end tests before deployment. This checkpoint does not pass the full feature gate.
+
+Brand update (2026-12-22): portal title, visible brand and package name changed to Vali Thunai. The brand uses a local Papyrus/Copperplate/fantasy font stack, with no external font download. TypeScript PASS, 4/4 tests PASS, Vite build PASS. Android app name unchanged. Browser visual check NOT RUN.

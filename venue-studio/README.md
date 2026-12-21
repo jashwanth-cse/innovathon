@@ -1,4 +1,4 @@
-# AccessPath Studio
+# Vali Thunai
 
 Standalone map editor for owner-reported venue accessibility data. The Android app remains unchanged. Published packs are suggestions for review, not proof of a safe or accessible route.
 
