@@ -36,9 +36,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(400, {"error": "Invalid image encoding."})
                 if not raw.startswith(b"\xff\xd8") or len(raw) > 300000:
                     return self.reply(400, {"error": "Expected a small JPEG frame."})
-                prompt = ("Describe the visible scene briefly. Return ONLY JSON with keys object, position, hazard, uncertain, speech. "
-                          "position is left/center/right/unknown. hazard is potential/none/unknown. "
-                          "No path safety or distance claim. If target is requested, report only whether that class may be visible. "
+                prompt = ("Analyze ONLY this camera frame. Return JSON with keys visible (boolean), object, position, hazard, uncertain, speech. "
+                          "Position is left/center/right/unknown. Hazard is potential/none/unknown. "
+                          "For a named target, visible means that target appears in THIS frame; do not describe other objects. "
+                          "For All, describe one prominent visible object or say that the view is unclear. "
+                          "Speech must be one short camera-specific sentence. Never mention venues, mobility aids, app policy, path safety or distances. "
                           f"Target: {target}.")
                 parts = [{"text": prompt}, {"inline_data": {"mime_type": "image/jpeg", "data": image}}]
             else:
@@ -47,7 +49,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(400, {"error": "Enter a short question."})
                 parts = [{"text": prompt}]
             payload = {
-                "systemInstruction": {"parts": [{"text": "You are AccessPath's optional general information assistant. Keep answers concise. Never claim a path is clear, accessible, or safe; never give live navigation instructions. Remind users to confirm venue information and use their usual mobility aid."}]},
+                "systemInstruction": {"parts": [{"text": ("Describe only visible content in the supplied image. Return concise JSON; no generic advice or navigation instructions." if self.path == "/vision" else "You are AccessPath's optional general information assistant. Keep answers concise. Never claim a path is clear, accessible, or safe; never give live navigation instructions.")}]},
                 "contents": [{"role": "user", "parts": parts}],
                 "generationConfig": {"maxOutputTokens": 160, "temperature": 0.2, **({"responseMimeType": "application/json"} if self.path == "/vision" else {})},
             }
@@ -60,11 +62,19 @@ class Handler(BaseHTTPRequestHandler):
             answer = " ".join(part.get("text", "") for part in parts).strip()
             if self.path == "/vision":
                 observation = json.loads(answer)
+                if target != "All":
+                    visible = observation.get("visible") is True
+                    position = str(observation.get("position", "unknown")).lower()
+                    if position not in ("left", "center", "right"):
+                        position = "unknown"
+                    spoken = (f"Possible {target} visible" + (f" on the {position}" if position != "unknown" else "") + ".") if visible else f"{target.capitalize()} not visible in this camera frame."
+                else:
+                    spoken = str(observation.get("speech", "View unclear."))[:140]
                 self.reply(200, {"object": str(observation.get("object", "unknown"))[:60],
                                  "position": str(observation.get("position", "unknown"))[:12],
                                  "hazard": str(observation.get("hazard", "unknown"))[:12],
                                  "uncertain": bool(observation.get("uncertain", True)),
-                                 "speech": str(observation.get("speech", "Observation unavailable"))[:180]})
+                                 "speech": spoken})
             else:
                 self.reply(200, {"answer": answer or "AI returned no text."})
         except (HTTPError, URLError, ValueError, KeyError, IndexError):

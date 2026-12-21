@@ -18,14 +18,18 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
+import androidx.compose.material.Card
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +56,7 @@ class VisionHarnessActivity : ComponentActivity() {
     private var lastAnnouncement = ""
     private var lastAnnouncementAt = 0L
     private var cloudObservation by mutableStateOf("Cloud vision off")
+    private var consumer = false
     private var cameraProvider: ProcessCameraProvider? = null
     private var opening = false
     private var detector: ObjectDetector? = null
@@ -76,13 +81,46 @@ class VisionHarnessActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         voice = TextToSpeech(this) { }
+        consumer = intent.getBooleanExtra("consumer", false)
         target = intent.getStringExtra("target")?.takeIf { it in VisionLogic.targets } ?: "All"
+        if (consumer && getSharedPreferences("accesspath_preferences", MODE_PRIVATE).getBoolean("cloud_vision_consent", false)) {
+            cloudEnabled = true
+            cloudObservation = "Observing surroundings…"
+        }
         if (intent.getBooleanExtra("autoStart", false)) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) running = true
             else permission.launch(Manifest.permission.CAMERA)
         }
         setContent {
             val context = LocalContext.current
+            if (consumer) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF101110))) {
+                    AndroidView(factory = { PreviewView(it).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }, update = { view ->
+                        if (running && cameraProvider == null && !opening) startCamera(view)
+                    }, modifier = Modifier.fillMaxSize())
+                    Card(backgroundColor = Color(0xE6242624), shape = RoundedCornerShape(22.dp), modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp).fillMaxWidth()) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(if (target == "All") "EXPLORE" else "FIND ${target.uppercase()}", color = Color(0xFFC6FF00), style = MaterialTheme.typography.h6)
+                            Text(if (cloudEnabled) "AI observing • sampled images sent to Gemini" else "AI paused • camera stays on device", color = Color.White)
+                        }
+                    }
+                    Card(backgroundColor = Color(0xEE181A18), shape = RoundedCornerShape(22.dp), modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).fillMaxWidth()) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(cloudObservation, color = Color.White, style = MaterialTheme.typography.h6)
+                            if (!cloudEnabled) Button(onClick = {
+                                cloudEnabled = true
+                                getSharedPreferences("accesspath_preferences", MODE_PRIVATE).edit().putBoolean("cloud_vision_consent", true).apply()
+                                cloudObservation = "Observing surroundings…"
+                            }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Start AI camera • send sampled images") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(onClick = { cloudEnabled = false; cloudObservation = "AI paused" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Pause AI") }
+                                Button(onClick = { stopCamera(); finish() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Stop") }
+                            }
+                        }
+                    }
+                }
+                return@setContent
+            }
             MaterialTheme {
                 Column(Modifier.fillMaxSize().padding(16.dp)) {
                     Text("M01 vision harness", style = MaterialTheme.typography.h5)

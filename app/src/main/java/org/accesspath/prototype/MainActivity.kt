@@ -82,8 +82,8 @@ class MainActivity : ComponentActivity() {
                 lastSpoken = text
                 speechStatus = ""
             }
-            fun openVision(target: String = "All") {
-                if (BuildConfig.DEBUG) startActivity(Intent().setClassName(this@MainActivity, "org.accesspath.prototype.VisionHarnessActivity").putExtra("target", target).putExtra("autoStart", true))
+            fun openVision(target: String = "All", consumer: Boolean = true) {
+                if (BuildConfig.DEBUG) startActivity(Intent().setClassName(this@MainActivity, "org.accesspath.prototype.VisionHarnessActivity").putExtra("target", target).putExtra("autoStart", true).putExtra("consumer", consumer))
             }
             LaunchedEffect(heardCommand) {
                 if (heardCommand.isNotBlank()) {
@@ -130,15 +130,19 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             "home" -> {
-                                Text(label("Ready to assist", "உதவத் தயார்"), style = MaterialTheme.typography.h5, fontWeight = FontWeight.Bold)
-                                StatusCard(label("Optional text AI via local computer proxy", "உள்ளூர் கணினி மூலம் விருப்ப உரை AI"))
-                                Text(label("Quick access", "விரைவு அணுகல்"), style = MaterialTheme.typography.h6)
-                                FeatureCard(label("Explore surroundings", "சுற்றுப்புறத்தை ஆராயுங்கள்"), label("Live camera observations; no clear-path claim", "நேரடி கேமரா கவனிப்புகள்")) { openVision() }
-                                FeatureCard(label("Find an object", "பொருளைக் கண்டறியுங்கள்"), label("Choose a supported object in the camera", "கேமராவில் ஒரு பொருளைத் தேர்ந்தெடுக்கவும்")) { openVision() }
-                                FeatureCard(label("Navigate sample venue", "மாதிரி இடத்தில் வழிசெல்"), label("Illustrative route from a simulated entrance", "மாதிரி நுழைவாயிலிலிருந்து வழி")) { screen = "navigate" }
-                                FeatureCard(label("Find facilities", "வசதிகளைக் கண்டறியுங்கள்"), label("Restroom, water, reception and more", "கழிப்பறை, குடிநீர் மற்றும் பல")) { screen = "facilities" }
-                                FeatureCard(label("AI assistant", "AI உதவியாளர்"), label("Connection and privacy status", "இணைப்பு மற்றும் தனியுரிமை")) { screen = "assistant" }
-                                FeatureCard(label("Settings", "அமைப்புகள்"), label("Language, speech and limitations", "மொழி, பேச்சு மற்றும் வரம்புகள்")) { screen = "settings" }
+                                Spacer(Modifier.height(24.dp))
+                                Text(label("Ready when you are", "உங்களுக்காகத் தயார்"), style = MaterialTheme.typography.h4, fontWeight = FontWeight.Bold)
+                                Text(label("Speak naturally or choose an action", "பேசுங்கள் அல்லது ஒரு செயலைத் தேர்ந்தெடுங்கள்"), color = Color(0xFFA8ADA8))
+                                Spacer(Modifier.height(20.dp))
+                                PrimaryAction(label("Explore surroundings", "சுற்றுப்புறத்தை ஆராயுங்கள்"), "Open live camera") { openVision() }
+                                PrimaryAction(label("Find a bottle", "பாட்டிலைத் தேடுங்கள்"), "Open bottle camera") { openVision("bottle") }
+                                PrimaryAction(label("Find a facility", "வசதியைக் கண்டறியுங்கள்"), "Open sample facilities") { screen = "facilities" }
+                                PrimaryAction(label("Sample venue map", "மாதிரி இட வரைபடம்"), "Open sample route") { screen = "navigate" }
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Button(onClick = { screen = "assistant" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Ask AI") }
+                                    Button(onClick = { screen = "settings" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Settings") }
+                                }
+                                Text("Sample routes are illustrative. Camera observations cannot establish a clear path.", color = Color(0xFFA8ADA8))
                             }
                             "facilities" -> {
                                 Text(label("Facilities", "வசதிகள்"), style = MaterialTheme.typography.h5)
@@ -216,7 +220,7 @@ class MainActivity : ComponentActivity() {
                             "lab" -> {
                                 Text("Developer test lab", style = MaterialTheme.typography.h5)
                                 PrimaryAction("Show sample event", "Show simulated event") { speak(FakeEvent.sample) }
-                                PrimaryAction("Open camera test", "Open M01 test") { openVision() }
+                                PrimaryAction("Open camera test", "Open M01 test") { openVision(consumer = false) }
                             }
                         }
                         if (speechStatus.isNotBlank()) Text(speechStatus, color = deepTeal)
