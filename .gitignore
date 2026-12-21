@@ -4,3 +4,5 @@ local.properties
 **/build/
 *.iml
 app/src/debug/assets/*.tflite
+docs/evidence/review-mvp/*.png
+tools/__pycache__/

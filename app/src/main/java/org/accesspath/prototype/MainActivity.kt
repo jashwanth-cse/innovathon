@@ -19,7 +19,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import org.json.JSONObject
 
 private val deepTeal = Color(0xFF064F56)
 private val ink = Color(0xFF123339)
@@ -43,6 +46,9 @@ class MainActivity : ComponentActivity() {
             var simulatedBlock by remember { mutableStateOf(false) }
             var slowSpeech by remember { mutableStateOf(settings.getBoolean("slow_speech", false)) }
             var vibration by remember { mutableStateOf(settings.getBoolean("vibration", true)) }
+            var aiPrompt by remember { mutableStateOf("") }
+            var aiResponse by remember { mutableStateOf("Text-only AI demo requires the local proxy on your computer.") }
+            var aiBusy by remember { mutableStateOf(false) }
             val isTamil = language == "ta"
             fun label(en: String, ta: String) = if (isTamil) ta else en
             fun speak(text: String) {
@@ -79,7 +85,7 @@ class MainActivity : ComponentActivity() {
                             }
                             "home" -> {
                                 Text(label("Your space, described clearly", "உங்கள் இடம், தெளிவாக விவரிக்கப்படுகிறது"), style = MaterialTheme.typography.h5, fontWeight = FontWeight.Bold)
-                                StatusCard(label("AI assistant unavailable until connected", "இணைப்பு வரை AI உதவியாளர் கிடைக்காது"))
+                                StatusCard(label("Optional text AI via local computer proxy", "உள்ளூர் கணினி மூலம் விருப்ப உரை AI"))
                                 Text(label("Quick access", "விரைவு அணுகல்"), style = MaterialTheme.typography.h6)
                                 FeatureCard(label("Explore surroundings", "சுற்றுப்புறத்தை ஆராயுங்கள்"), label("Live camera observations; no clear-path claim", "நேரடி கேமரா கவனிப்புகள்")) { openVision() }
                                 FeatureCard(label("Find an object", "பொருளைக் கண்டறியுங்கள்"), label("Choose a supported object in the camera", "கேமராவில் ஒரு பொருளைத் தேர்ந்தெடுக்கவும்")) { openVision() }
@@ -121,9 +127,35 @@ class MainActivity : ComponentActivity() {
                             }
                             "assistant" -> {
                                 Text(label("AI assistant", "AI உதவியாளர்"), style = MaterialTheme.typography.h5)
-                                StatusCard(label("Cloud AI is not connected on this device yet.", "இந்த சாதனத்தில் மேக AI இன்னும் இணைக்கப்படவில்லை."))
-                                Text(label("Camera or voice is never sent to an AI service without a visible connection state and your action.", "உங்கள் அனுமதி இல்லாமல் கேமரா அல்லது குரல் AI சேவைக்கு அனுப்பப்படாது."))
-                                Text(label("Local sample routes and facilities remain available.", "மாதிரி வழிகளும் வசதிகளும் கிடைக்கும்."))
+                                StatusCard(label("Optional text-only demo. Your typed question is sent to Gemini through the local computer proxy only when you tap Ask. The API key stays on the computer.", "உரை கேள்வி மட்டும் அனுப்பப்படும். கேமரா அல்லது குரல் அனுப்பப்படாது."))
+                                OutlinedTextField(value = aiPrompt, onValueChange = { aiPrompt = it.take(500) }, label = { Text(label("Type a question", "கேள்வியை எழுதுங்கள்")) }, modifier = Modifier.fillMaxWidth(), maxLines = 4)
+                                PrimaryAction(if (aiBusy) "Working…" else label("Ask AI", "AI யிடம் கேளுங்கள்"), "Send typed text") {
+                                    if (!aiBusy && aiPrompt.isNotBlank()) {
+                                        aiBusy = true
+                                        aiResponse = "Connecting…"
+                                        val question = aiPrompt
+                                        Thread {
+                                            val answer = try {
+                                                val connection = (URL("http://127.0.0.1:8765/ask").openConnection() as HttpURLConnection).apply {
+                                                    requestMethod = "POST"
+                                                    connectTimeout = 5000
+                                                    readTimeout = 20000
+                                                    doOutput = true
+                                                    setRequestProperty("Content-Type", "application/json")
+                                                }
+                                                try {
+                                                    connection.outputStream.use { it.write(JSONObject().put("prompt", question).toString().toByteArray()) }
+                                                    val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+                                                    val body = stream.bufferedReader().use { it.readText() }
+                                                    JSONObject(body).optString("answer", JSONObject(body).optString("error", "AI unavailable"))
+                                                } finally { connection.disconnect() }
+                                            } catch (_: Exception) { "Local AI proxy unavailable. Check USB connection and proxy." }
+                                            runOnUiThread { aiResponse = answer; aiBusy = false }
+                                        }.start()
+                                    }
+                                }
+                                Text(aiResponse)
+                                Text(label("No camera, microphone, or location data is sent in this demo.", "இந்தச் சோதனையில் கேமரா, குரல், இருப்பிடம் அனுப்பப்படாது."))
                             }
                             "settings" -> {
                                 Text(label("Settings", "அமைப்புகள்"), style = MaterialTheme.typography.h5)
