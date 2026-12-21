@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.util.Base64
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,7 +28,6 @@ import androidx.compose.material.Button
 import androidx.compose.material.Card
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.material.lightColors
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -57,6 +57,7 @@ class VisionHarnessActivity : ComponentActivity() {
     private var lastAnnouncement = ""
     private var lastAnnouncementAt = 0L
     private var lastCloudErrorAt = 0L
+    @Volatile private var lastCloudSpeechFrameAt = 0L
     private var cloudObservation by mutableStateOf("Cloud vision off")
     private var consumer = false
     private var cameraProvider: ProcessCameraProvider? = null
@@ -83,6 +84,15 @@ class VisionHarnessActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         voice = TextToSpeech(this) { }
+        voice.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String) {
+                if (utteranceId == "cloud-observation" && lastCloudSpeechFrameAt > 0L) {
+                    Log.i("AccessPathCloud", "cameraToAudioStartMs=${SystemClock.uptimeMillis() - lastCloudSpeechFrameAt}")
+                }
+            }
+            override fun onDone(utteranceId: String) = Unit
+            @Deprecated("Deprecated in Java") override fun onError(utteranceId: String) = Unit
+        })
         consumer = intent.getBooleanExtra("consumer", false)
         target = intent.getStringExtra("target")?.takeIf { it in VisionLogic.targets } ?: "All"
         if (consumer) cloudObservation = "Visual assistance needs camera consent in Settings."
@@ -97,7 +107,7 @@ class VisionHarnessActivity : ComponentActivity() {
         setContent {
             val context = LocalContext.current
             if (consumer) {
-                MaterialTheme(colors = lightColors(primary = AccessPathColors.primary, onPrimary = Color.White, background = AccessPathColors.background, surface = AccessPathColors.card)) {
+                AccessPathTheme {
                 Box(Modifier.fillMaxSize().background(AccessPathColors.background)) {
                     AndroidView(factory = { PreviewView(it).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }, update = { view ->
                         if (running && cameraProvider == null && !opening) startCamera(view)
@@ -180,7 +190,7 @@ class VisionHarnessActivity : ComponentActivity() {
                             shown.forEach { detection ->
                                 val b = VisionLogic.previewBox(detection.box, frameWidth, frameHeight, size.width, size.height)
                                 drawRect(
-                                    color = Color.Yellow,
+                                    color = AccessPathColors.warning,
                                     topLeft = androidx.compose.ui.geometry.Offset(b.left, b.top),
                                     size = androidx.compose.ui.geometry.Size(b.width, b.height),
                                     style = Stroke(width = 4.dp.toPx())
@@ -316,6 +326,7 @@ class VisionHarnessActivity : ComponentActivity() {
                             lastCloudErrorAt = SystemClock.uptimeMillis()
                         }
                     } else if (spoken != lastAnnouncement && SystemClock.uptimeMillis() - lastAnnouncementAt > 6000L) {
+                        lastCloudSpeechFrameAt = now
                         voice.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "cloud-observation")
                         lastAnnouncement = spoken
                         lastAnnouncementAt = SystemClock.uptimeMillis()

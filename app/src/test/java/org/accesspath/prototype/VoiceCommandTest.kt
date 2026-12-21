@@ -9,4 +9,6 @@ class VoiceCommandTest {
     @Test fun stopTakesPriority() = assertEquals(VoiceCommand.Stop, VoiceCommandRouter.parse("Stop finding the bottle"))
     @Test fun alternativeRoute() = assertEquals(VoiceCommand.Alternate, VoiceCommandRouter.parse("Is there another route?"))
     @Test fun unknownRemainsUnknown() = assertEquals(VoiceCommand.Unknown, VoiceCommandRouter.parse("Find a hospital nearby"))
+    @Test fun nearbyFacilitiesAreDistinctFromSample() = assertEquals(VoiceCommand.NearbyFacilities, VoiceCommandRouter.parse("Find nearby facilities"))
+    @Test fun firstMappedFacilitySelection() = assertEquals(VoiceCommand.OutdoorFacility(0), VoiceCommandRouter.parse("Navigate to the first facility"))
 }

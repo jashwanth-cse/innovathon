@@ -1,6 +1,6 @@
 # AccessPath review prototype
 
-The current consumer build uses a light cyan theme. Its sample venue session supports spoken destination selection, explicit sample checkpoint confirmation, pause, resume, repeat, blocked-edge reroute, and stop. The sample map is illustrative and does not provide verified turns. “Where am I?” requests a device-local GPS fix and reports accuracy/freshness; it does not create an outdoor route. Real pedestrian routing awaits a free-tier `ACCESSPATH_ORS_API_KEY` and physical validation.
+The current consumer build uses a light cyan theme. Its sample venue session supports spoken destination selection, explicit sample checkpoint confirmation, pause, resume, repeat, blocked-edge reroute, and stop. The sample map is illustrative and does not provide verified turns. “Where am I?” requests a device-local GPS fix and reports accuracy/freshness. With separate consent, “Nearby facilities” can query openrouteservice through the computer proxy and plan a mapped walking route to a selected result. The phone has not obtained a usable fix in testing, so this outdoor flow is not physically validated and does not issue live turns.
 
 Android assistive prototype for a controlled, stationary demonstration. It does not establish a clear path, locate the user indoors, verify accessibility, or replace a cane, guide dog, or sighted support.
 
@@ -17,7 +17,7 @@ adb shell am start -n org.accesspath.prototype/.MainActivity
 
 The debug APK bundles the previously approved local object detector. The `0.4` confidence experiment has not passed the M01 five-class physical gate. Camera observations are informational only. The sample venue map, facility names, distances, and simulated block are illustrations, not surveyed data.
 
-The dark home screen has a **Speak a command** control. It launches the phone's speech service only after a tap; that service may use network. Verified spoken requests are “Take me to the restroom” and “Explore my surroundings.” Other supported phrases are parsed locally but have not been physically tested. No background listening or wake word is implemented.
+The cyan home screen has a **Speak** control. It launches the phone's speech service only after a tap; that service may use network. Verified spoken requests include sample restroom, Explore, Find bottle, checkpoint confirmation, pause, resume and stop. Outdoor voice requests have not been physically tested. No background listening or wake word is implemented.
 
 ## Optional text AI demo
 
@@ -28,6 +28,7 @@ Set the key as a Windows user environment variable named `ACCESSPATH_GEMINI_API_
 
 ```powershell
 $env:ACCESSPATH_GEMINI_API_KEY = [Environment]::GetEnvironmentVariable('ACCESSPATH_GEMINI_API_KEY', 'User')
+$env:ACCESSPATH_ORS_API_KEY = [Environment]::GetEnvironmentVariable('ACCESSPATH_ORS_API_KEY', 'User')
 python tools/review_ai_proxy.py
 ```
 
@@ -37,13 +38,13 @@ In another terminal:
 adb reverse tcp:8765 tcp:8765
 ```
 
-Open **AI assistant**, type a short general question, and tap **Ask AI**. If the proxy or USB link is absent, the app reports that the local proxy is unavailable. Stop the proxy with Ctrl+C after the demo. The proxy uses the Python standard library, binds to `127.0.0.1`, and makes a bounded text request to `gemini-3.5-flash-lite`. It does not write prompts or responses to disk. API availability and free-tier quotas remain controlled by the key owner's Google AI Studio project; see [model documentation](https://aistudio.google.com/docs/models) and [pricing](https://aistudio.google.com/docs/pricing).
+Open **AI assistant**, type a short general question, and tap **Ask AI**. For outdoor testing, enable **Outdoor facility search and routes** in Settings, request “Nearby facilities,” and select a mapped result only if the phone reports a usable fix. The proxy sends coordinates only for that flow. If the proxy or USB link is absent, the app reports that the service is unavailable. Stop the proxy with Ctrl+C after the demo. It uses the Python standard library, binds to `127.0.0.1`, and does not write prompts, images, coordinates, or responses to disk. API availability and free-tier quotas remain controlled by the key owners; see [Gemini pricing](https://aistudio.google.com/docs/pricing) and [openrouteservice plans](https://openrouteservice.org/plans/).
 
 ## Suggested demo
 
-1. Show the high-contrast home screen and stationary live camera observations. Do not use the camera while walking.
-2. Open **Find facilities**, choose **Restroom**, and show the sample route, map, and spoken route. Tap **Stop guidance**.
-3. Tap **Simulate confirmed north corridor block** to show the alternate graph route. Explain that the position and block are simulated.
+1. Show the cyan home screen and stationary live camera observations. Do not use the camera while walking.
+2. Ask for the sample restroom, confirm the sample entrance, pause, resume and stop. Explain that the map and position are illustrative.
+3. If a usable GPS fix is available, enable outdoor location sharing and ask for nearby facilities. The resulting route is a map plan with unverified accessibility, not live mobility guidance.
 4. Open **AI assistant** and ask a general text question if the local proxy is running. Do not enter personal information.
 
 Evidence and known limitations are in [`docs/evidence/review-mvp/report.md`](docs/evidence/review-mvp/report.md) and [`STATUS.md`](STATUS.md).

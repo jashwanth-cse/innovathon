@@ -9,6 +9,8 @@ sealed interface VoiceCommand {
     data object Pause : VoiceCommand
     data object Resume : VoiceCommand
     data object WhereAmI : VoiceCommand
+    data object NearbyFacilities : VoiceCommand
+    data class OutdoorFacility(val number: Int) : VoiceCommand
     data class ConfirmCheckpoint(val node: String) : VoiceCommand
     data object Repeat : VoiceCommand
     data object Stop : VoiceCommand
@@ -26,6 +28,10 @@ object VoiceCommandRouter {
             q.contains("pause") -> VoiceCommand.Pause
             q.contains("resume") || q.contains("continue navigation") -> VoiceCommand.Resume
             q.contains("where am i") || q.contains("current location") -> VoiceCommand.WhereAmI
+            q.contains("nearby facilities") || q.contains("facilities near me") || q.contains("nearby places") -> VoiceCommand.NearbyFacilities
+            q.contains("first facility") || q.contains("facility one") -> VoiceCommand.OutdoorFacility(0)
+            q.contains("second facility") || q.contains("facility two") -> VoiceCommand.OutdoorFacility(1)
+            q.contains("third facility") || q.contains("facility three") -> VoiceCommand.OutdoorFacility(2)
             q.contains("confirm entrance") -> VoiceCommand.ConfirmCheckpoint("entrance")
             q.contains("confirm restroom") -> VoiceCommand.ConfirmCheckpoint("restroom")
             q.contains("repeat") -> VoiceCommand.Repeat
