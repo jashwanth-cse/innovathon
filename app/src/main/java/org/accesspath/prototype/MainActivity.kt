@@ -210,6 +210,13 @@ class MainActivity : ComponentActivity() {
             fun openVision(target: String = "All", consumer: Boolean = true) {
                 if (BuildConfig.DEBUG) startActivity(Intent().setClassName(this@MainActivity, "org.accesspath.prototype.VisionHarnessActivity").putExtra("target", target).putExtra("autoStart", true).putExtra("consumer", consumer))
             }
+            fun openCampus(destinationId: String? = null, profile: CampusProfile? = null) {
+                speech.stop()
+                startActivity(Intent(this@MainActivity, CampusActivity::class.java).apply {
+                    destinationId?.let { putExtra("destination", it) }
+                    profile?.let { putExtra("profile", it.name) }
+                })
+            }
             LaunchedEffect(heardCommand) {
                 if (heardCommand.isNotBlank()) {
                     val command = VoiceCommandRouter.parse(heardCommand)
@@ -217,6 +224,11 @@ class MainActivity : ComponentActivity() {
                     when (command) {
                         VoiceCommand.Explore -> { speech.stop(); openVision() }
                         is VoiceCommand.Find -> { speech.stop(); openVision(command.target) }
+                        VoiceCommand.CampusMap -> openCampus()
+                        is VoiceCommand.CampusDestination -> openCampus(command.id)
+                        is VoiceCommand.CampusProfileChoice -> openCampus(profile = command.profile)
+                        VoiceCommand.CampusConfirmHazards, VoiceCommand.CampusStartSimulation,
+                        VoiceCommand.CampusNextStep, VoiceCommand.CampusReroute -> openCampus()
                         is VoiceCommand.Route -> { destination = command.destination; navigation = navigation.selectDestination(command.destination); screen = "navigate"; speak(navigation.spokenSummary()) }
                         VoiceCommand.Facilities -> { screen = "facilities"; speak("Opening sample facilities.") }
                         VoiceCommand.Alternate -> if (screen == "outdoor") {
@@ -242,7 +254,7 @@ class MainActivity : ComponentActivity() {
                         VoiceCommand.Home -> screen = "home"
                         VoiceCommand.Tamil -> { language = "ta"; settings.edit().putString("language", language).apply(); speak("தமிழ் தேர்ந்தெடுக்கப்பட்டது") }
                         VoiceCommand.English -> { language = "en"; settings.edit().putString("language", language).apply(); speak("English selected") }
-                        VoiceCommand.Unknown -> speak("That command is not available. Try explore, find bottle, sample restroom, nearby facilities, or stop.")
+                        VoiceCommand.Unknown -> speak("Try explore, find bottle, open campus map, library, restroom, nearby facilities, or stop.")
                     }
                 }
             }
@@ -285,7 +297,8 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 Spacer(Modifier.height(24.dp))
-                                Text("Try “Explore my surroundings”, “Find my water bottle”, or “Nearby facilities”.", color = AccessPathColors.muted)
+                                Text("Try “Explore my surroundings”, “Open campus map”, or “Take me to the library”.", color = AccessPathColors.muted)
+                                PrimaryAction("Campus map", "Open the fictional campus map") { openCampus() }
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Button(onClick = { speech.stop(); speechStatus = "Stopped" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Stop") }
                                     Button(onClick = { screen = "settings" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Settings") }

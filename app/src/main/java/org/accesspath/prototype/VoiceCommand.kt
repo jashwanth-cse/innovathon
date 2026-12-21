@@ -9,6 +9,13 @@ sealed interface VoiceCommand {
     data object Pause : VoiceCommand
     data object Resume : VoiceCommand
     data object WhereAmI : VoiceCommand
+    data object CampusMap : VoiceCommand
+    data class CampusDestination(val id: String) : VoiceCommand
+    data class CampusProfileChoice(val profile: CampusProfile) : VoiceCommand
+    data object CampusConfirmHazards : VoiceCommand
+    data object CampusStartSimulation : VoiceCommand
+    data object CampusNextStep : VoiceCommand
+    data object CampusReroute : VoiceCommand
     data object NearbyFacilities : VoiceCommand
     data class OutdoorFacility(val number: Int) : VoiceCommand
     data class ConfirmCheckpoint(val node: String) : VoiceCommand
@@ -25,6 +32,13 @@ object VoiceCommandRouter {
         val q = raw.lowercase().trim()
         return when {
             q.contains("stop") || q.contains("நிறுத்து") -> VoiceCommand.Stop
+            q.contains("open campus map") || q.contains("campus map") -> VoiceCommand.CampusMap
+            q.contains("choose accessible route") || q.contains("accessibility first") -> VoiceCommand.CampusProfileChoice(CampusProfile.ACCESSIBILITY_FIRST)
+            q.contains("choose shortest route") || q.contains("shortest route") -> VoiceCommand.CampusProfileChoice(CampusProfile.SHORTEST)
+            q.contains("confirm shortest route") || q.contains("confirm mapped hazards") -> VoiceCommand.CampusConfirmHazards
+            q.contains("start simulation") || q.contains("simulate route") -> VoiceCommand.CampusStartSimulation
+            q.contains("next step") || q.contains("advance simulation") -> VoiceCommand.CampusNextStep
+            q.contains("reroute") || q.contains("route blocked") -> VoiceCommand.CampusReroute
             q.contains("pause") -> VoiceCommand.Pause
             q.contains("resume") || q.contains("continue navigation") -> VoiceCommand.Resume
             q.contains("where am i") || q.contains("current location") -> VoiceCommand.WhereAmI
@@ -45,7 +59,9 @@ object VoiceCommandRouter {
             q.contains("backpack") -> VoiceCommand.Find("backpack")
             q.contains("cup") -> VoiceCommand.Find("cup")
             q.contains("explore") || q.contains("surroundings") || q.contains("in front") -> VoiceCommand.Explore
-            q.contains("restroom") || q.contains("toilet") -> VoiceCommand.Route("restroom")
+            q.contains("sample restroom") -> VoiceCommand.Route("restroom")
+            q.contains("library") -> VoiceCommand.CampusDestination("library")
+            q.contains("restroom") || q.contains("toilet") -> VoiceCommand.CampusDestination("restroom")
             q.contains("reception") -> VoiceCommand.Route("reception")
             q.contains("water") -> VoiceCommand.Route("water")
             q.contains("help desk") -> VoiceCommand.Route("help")

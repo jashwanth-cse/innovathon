@@ -1,0 +1,335 @@
+{
+  "schema_version": 1,
+  "id": "sample_campus_ground",
+  "name": "AccessPath Sample Campus",
+  "source": "FICTIONAL_DEMONSTRATION",
+  "disclaimer": "Fictional campus. Distances, hazards and accessibility are illustrative. Position is simulated; do not follow this map as a real route.",
+  "coordinate_system": {
+    "unit": "metre",
+    "origin": "top-left",
+    "width": 50,
+    "height": 35,
+    "north": "up"
+  },
+  "floors": [
+    {
+      "id": "ground",
+      "name": "Ground floor",
+      "elevation_m": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "entrance",
+      "name": "Main entrance",
+      "floor": "ground",
+      "x": 5,
+      "y": 18,
+      "facility": "entrance"
+    },
+    {
+      "id": "west",
+      "name": "West junction",
+      "floor": "ground",
+      "x": 15,
+      "y": 18,
+      "facility": null
+    },
+    {
+      "id": "center",
+      "name": "Central junction",
+      "floor": "ground",
+      "x": 25,
+      "y": 18,
+      "facility": null
+    },
+    {
+      "id": "east",
+      "name": "East junction",
+      "floor": "ground",
+      "x": 35,
+      "y": 18,
+      "facility": null
+    },
+    {
+      "id": "north_west",
+      "name": "North west corridor",
+      "floor": "ground",
+      "x": 15,
+      "y": 8,
+      "facility": null
+    },
+    {
+      "id": "north_center",
+      "name": "North corridor",
+      "floor": "ground",
+      "x": 25,
+      "y": 8,
+      "facility": null
+    },
+    {
+      "id": "north_east",
+      "name": "North east corridor",
+      "floor": "ground",
+      "x": 35,
+      "y": 8,
+      "facility": null
+    },
+    {
+      "id": "library",
+      "name": "Library",
+      "floor": "ground",
+      "x": 44,
+      "y": 10,
+      "facility": "library"
+    },
+    {
+      "id": "south_west",
+      "name": "South west corridor",
+      "floor": "ground",
+      "x": 15,
+      "y": 27,
+      "facility": null
+    },
+    {
+      "id": "south_center",
+      "name": "South corridor",
+      "floor": "ground",
+      "x": 25,
+      "y": 27,
+      "facility": null
+    },
+    {
+      "id": "south_east",
+      "name": "South east corridor",
+      "floor": "ground",
+      "x": 35,
+      "y": 27,
+      "facility": null
+    },
+    {
+      "id": "restroom",
+      "name": "Restroom",
+      "floor": "ground",
+      "x": 44,
+      "y": 27,
+      "facility": "restroom"
+    },
+    {
+      "id": "steps",
+      "name": "Split-level steps",
+      "floor": "ground",
+      "x": 28,
+      "y": 23,
+      "facility": null
+    }
+  ],
+  "edges": [
+    {
+      "id": "entrance|west",
+      "from": "entrance",
+      "to": "west",
+      "length_m": 10.0,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "west|center",
+      "from": "west",
+      "to": "center",
+      "length_m": 10.0,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "center|east",
+      "from": "center",
+      "to": "east",
+      "length_m": 10.0,
+      "hazards": [
+        "narrow passage"
+      ],
+      "accessible": false
+    },
+    {
+      "id": "east|library",
+      "from": "east",
+      "to": "library",
+      "length_m": 12.04,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "west|north_west",
+      "from": "west",
+      "to": "north_west",
+      "length_m": 10.0,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "north_west|north_center",
+      "from": "north_west",
+      "to": "north_center",
+      "length_m": 10.0,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "north_center|north_east",
+      "from": "north_center",
+      "to": "north_east",
+      "length_m": 10.0,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "north_east|library",
+      "from": "north_east",
+      "to": "library",
+      "length_m": 9.22,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "center|north_center",
+      "from": "center",
+      "to": "north_center",
+      "length_m": 10.0,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "north_east|east",
+      "from": "north_east",
+      "to": "east",
+      "length_m": 10.0,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "west|south_west",
+      "from": "west",
+      "to": "south_west",
+      "length_m": 9.0,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "south_west|south_center",
+      "from": "south_west",
+      "to": "south_center",
+      "length_m": 10.0,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "south_center|south_east",
+      "from": "south_center",
+      "to": "south_east",
+      "length_m": 10.0,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "south_east|restroom",
+      "from": "south_east",
+      "to": "restroom",
+      "length_m": 9.0,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "center|south_center",
+      "from": "center",
+      "to": "south_center",
+      "length_m": 9.0,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "east|south_east",
+      "from": "east",
+      "to": "south_east",
+      "length_m": 9.0,
+      "hazards": [],
+      "accessible": true
+    },
+    {
+      "id": "center|steps",
+      "from": "center",
+      "to": "steps",
+      "length_m": 5.83,
+      "hazards": [
+        "stairs"
+      ],
+      "accessible": false
+    },
+    {
+      "id": "steps|restroom",
+      "from": "steps",
+      "to": "restroom",
+      "length_m": 16.49,
+      "hazards": [
+        "stairs"
+      ],
+      "accessible": false
+    }
+  ],
+  "rooms": [
+    {
+      "id": "library_room",
+      "label": "LIBRARY",
+      "x": 38,
+      "y": 2,
+      "width": 10,
+      "height": 7,
+      "kind": "library"
+    },
+    {
+      "id": "restroom_room",
+      "label": "RESTROOM",
+      "x": 39,
+      "y": 28,
+      "width": 9,
+      "height": 5,
+      "kind": "restroom"
+    },
+    {
+      "id": "lab_room",
+      "label": "LEARNING LAB",
+      "x": 2,
+      "y": 2,
+      "width": 11,
+      "height": 8,
+      "kind": "room"
+    },
+    {
+      "id": "office_room",
+      "label": "OFFICES",
+      "x": 2,
+      "y": 25,
+      "width": 11,
+      "height": 8,
+      "kind": "room"
+    },
+    {
+      "id": "studio_room",
+      "label": "STUDIO",
+      "x": 27,
+      "y": 28,
+      "width": 8,
+      "height": 5,
+      "kind": "room"
+    }
+  ],
+  "checkpoints": [
+    {
+      "id": "entrance_qr",
+      "node": "entrance",
+      "kind": "future_qr",
+      "verified": false
+    }
+  ],
+  "floor_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 50 35\" role=\"img\" aria-label=\"Fictional sample campus ground floor\"><rect width=\"50\" height=\"35\" rx=\"2\" fill=\"#ECFEFF\"/><rect x=\"38\" y=\"2\" width=\"10\" height=\"7\" rx=\"1\" fill=\"#FFFFFF\" stroke=\"#0891B2\" stroke-width=\".22\"/><text x=\"43.0\" y=\"5.5\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\".8\" fill=\"#164E63\">LIBRARY</text><rect x=\"39\" y=\"28\" width=\"9\" height=\"5\" rx=\"1\" fill=\"#FFFFFF\" stroke=\"#0891B2\" stroke-width=\".22\"/><text x=\"43.5\" y=\"30.5\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\".8\" fill=\"#164E63\">RESTROOM</text><rect x=\"2\" y=\"2\" width=\"11\" height=\"8\" rx=\"1\" fill=\"#FFFFFF\" stroke=\"#0891B2\" stroke-width=\".22\"/><text x=\"7.5\" y=\"6.0\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\".8\" fill=\"#164E63\">LEARNING LAB</text><rect x=\"2\" y=\"25\" width=\"11\" height=\"8\" rx=\"1\" fill=\"#FFFFFF\" stroke=\"#0891B2\" stroke-width=\".22\"/><text x=\"7.5\" y=\"29.0\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\".8\" fill=\"#164E63\">OFFICES</text><rect x=\"27\" y=\"28\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#FFFFFF\" stroke=\"#0891B2\" stroke-width=\".22\"/><text x=\"31.0\" y=\"30.5\" text-anchor=\"middle\" font-family=\"sans-serif\" font-size=\".8\" fill=\"#164E63\">STUDIO</text><line x1=\"5\" y1=\"18\" x2=\"15\" y2=\"18\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"15\" y1=\"18\" x2=\"25\" y2=\"18\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"18\" x2=\"35\" y2=\"18\" stroke=\"#B45309\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-dasharray=\".5 .35\"/><line x1=\"35\" y1=\"18\" x2=\"44\" y2=\"10\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"15\" y1=\"18\" x2=\"15\" y2=\"8\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"15\" y1=\"8\" x2=\"25\" y2=\"8\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"8\" x2=\"35\" y2=\"8\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"35\" y1=\"8\" x2=\"44\" y2=\"10\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"18\" x2=\"25\" y2=\"8\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"35\" y1=\"8\" x2=\"35\" y2=\"18\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"15\" y1=\"18\" x2=\"15\" y2=\"27\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"15\" y1=\"27\" x2=\"25\" y2=\"27\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"27\" x2=\"35\" y2=\"27\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"35\" y1=\"27\" x2=\"44\" y2=\"27\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"18\" x2=\"25\" y2=\"27\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"35\" y1=\"18\" x2=\"35\" y2=\"27\" stroke=\"#9ADCEB\" stroke-width=\"1.3\" stroke-linecap=\"round\"/><line x1=\"25\" y1=\"18\" x2=\"28\" y2=\"23\" stroke=\"#B45309\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-dasharray=\".5 .35\"/><line x1=\"28\" y1=\"23\" x2=\"44\" y2=\"27\" stroke=\"#B45309\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-dasharray=\".5 .35\"/><text x=\"2\" y=\"17\" font-family=\"sans-serif\" font-size=\"1\" fill=\"#164E63\">ENTRANCE</text><text x=\"28\" y=\"22\" font-family=\"sans-serif\" font-size=\".9\" fill=\"#B45309\">STEPS</text></svg>"
+}
