@@ -1,6 +1,7 @@
 package org.accesspath.prototype
 
 sealed interface VoiceCommand {
+    data object CountCurrency : VoiceCommand
     data object Explore : VoiceCommand
     data class Find(val target: String) : VoiceCommand
     data class Route(val destination: String) : VoiceCommand
@@ -34,6 +35,7 @@ object VoiceCommandRouter {
         val q = raw.lowercase().trim()
         return when {
             q.contains("stop") || q.contains("நிறுத்து") -> VoiceCommand.Stop
+            q.contains("count my money") || q.contains("identify this note") || q.contains("how much money do i have") -> VoiceCommand.CountCurrency
             q.contains("open campus map") || q.contains("srit map") || q.contains("campus map") -> VoiceCommand.SritMap
             q.contains("choose accessible route") || q.contains("accessibility first") -> VoiceCommand.CampusProfileChoice(CampusProfile.ACCESSIBILITY_FIRST)
             q.contains("choose shortest route") || q.contains("shortest route") -> VoiceCommand.CampusProfileChoice(CampusProfile.SHORTEST)

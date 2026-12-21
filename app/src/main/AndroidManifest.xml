@@ -3,7 +3,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application android:allowBackup="false" android:label="AccessPath" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".CurrencyScanActivity" android:exported="false" android:label="Count money" />
         <activity android:name=".CampusActivity" android:exported="false" android:label="AccessPath campus map" />
         <activity android:name=".SritNavigationActivity" android:exported="false" android:label="SRIT campus navigation" />
         <activity android:name=".MainActivity" android:exported="true">

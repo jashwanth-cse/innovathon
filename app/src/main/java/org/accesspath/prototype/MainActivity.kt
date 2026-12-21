@@ -237,6 +237,7 @@ class MainActivity : ComponentActivity() {
             var aiResponse by remember { mutableStateOf("Enter a Gemini key in Settings to use AI.") }
             var geminiKeyInput by remember { mutableStateOf("") }
             var orsKeyInput by remember { mutableStateOf("") }
+            var currencyUrlInput by remember { mutableStateOf(settings.getString("currency_base_url", CurrencyApi.DEFAULT_BASE_URL) ?: CurrencyApi.DEFAULT_BASE_URL) }
             var keyStatus by remember { mutableStateOf("") }
             var aiBusy by remember { mutableStateOf(false) }
             var lastSpoken by remember { mutableStateOf("") }
@@ -272,6 +273,7 @@ class MainActivity : ComponentActivity() {
                     val command = VoiceCommandRouter.parse(heardCommand)
                     heardCommand = ""
                     when (command) {
+                        VoiceCommand.CountCurrency -> { speech.stop(); startActivity(Intent(this@MainActivity, CurrencyScanActivity::class.java)) }
                         VoiceCommand.Explore -> { speech.stop(); openVision() }
                         is VoiceCommand.Find -> { speech.stop(); openVision(command.target) }
                         VoiceCommand.CampusMap -> openCampus()
@@ -349,8 +351,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 Spacer(Modifier.height(24.dp))
-                                Text("Try “Explore my surroundings”, “Open campus map”, or “Take me to the canteen”.", color = AccessPathColors.muted)
+                                Text("Try “Explore my surroundings”, “Count my money”, or “Take me to the canteen”.", color = AccessPathColors.muted)
                                 PrimaryAction("SRIT campus map", "Open live GPS campus navigation") { openSrit() }
+                                PrimaryAction("Count money", "Open currency scanner") { speech.stop(); startActivity(Intent(this@MainActivity, CurrencyScanActivity::class.java)) }
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Button(onClick = { speech.stop(); speechStatus = "Stopped" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Stop") }
                                     Button(onClick = { screen = "settings" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Settings") }
@@ -430,6 +433,11 @@ class MainActivity : ComponentActivity() {
                             "settings" -> {
                                 Text(label("Settings", "அமைப்புகள்"), style = MaterialTheme.typography.h5)
                                 Text("API keys stay encrypted on this phone. Camera frames go directly to Gemini only after camera consent; location goes to openrouteservice only after location consent.")
+                                OutlinedTextField(value = currencyUrlInput, onValueChange = { currencyUrlInput = it.take(240) }, label = { Text("Currency service URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Button(onClick = {
+                                    keyStatus = try { val url = CurrencyApi.validBaseUrl(currencyUrlInput); settings.edit().putString("currency_base_url", url).apply(); "Currency service URL saved." }
+                                        catch (_: Exception) { "Enter a valid HTTPS currency service URL." }
+                                }) { Text("Save currency URL") }
                                 OutlinedTextField(value = geminiKeyInput, onValueChange = { geminiKeyInput = it.take(256) },
                                     label = { Text(if (deviceApi.hasKey("gemini")) "Replace Gemini key" else "Gemini API key") },
                                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())

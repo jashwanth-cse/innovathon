@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class VoiceCommandTest {
+    @Test fun countMoneyOpensCurrencyScan() = assertEquals(VoiceCommand.CountCurrency, VoiceCommandRouter.parse("Count my money"))
+    @Test fun identifyNoteOpensCurrencyScan() = assertEquals(VoiceCommand.CountCurrency, VoiceCommandRouter.parse("Identify this note"))
+    @Test fun askAmountOpensCurrencyScan() = assertEquals(VoiceCommand.CountCurrency, VoiceCommandRouter.parse("How much money do I have?"))
     @Test fun routesToRealCampusWashroom() = assertEquals(VoiceCommand.SritDestination("washroom"), VoiceCommandRouter.parse("Take me to the nearest restroom"))
     @Test fun sampleRouteRemainsAvailable() = assertEquals(VoiceCommand.Route("restroom"), VoiceCommandRouter.parse("Take me to sample restroom"))
     @Test fun opensCampusMap() = assertEquals(VoiceCommand.SritMap, VoiceCommandRouter.parse("Open campus map"))
