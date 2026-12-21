@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
             }
             MaterialTheme(colors = lightColors(primary = deepTeal, secondary = deepTeal, background = pale, surface = Color.White, onPrimary = Color.White, onSurface = ink)) {
                 Surface(color = pale, modifier = Modifier.fillMaxSize()) {
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (screen != "welcome") {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 if (screen != "home") Button(onClick = { screen = "home" }) { Text(label("Back", "பின்செல்")) }

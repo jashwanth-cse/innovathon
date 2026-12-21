@@ -12,9 +12,11 @@ Build a consumer-facing demonstration from the approved M00 shell and M01 camera
 
 ## Commands and evidence
 - `gradlew.bat --offline :app:testDebugUnitTest :app:assembleDebug --no-daemon --console=plain --max-workers=2`: exit 0, 9 tests, 0 failures, debug APK assembled.
-- APK: `app/build/outputs/apk/debug/app-debug.apk`, 62,225,987 bytes, SHA-256 `C3F0F59CDD17F1FE4ABD1CCA8FBDBF1211A6A27367A05873D3A7275899272833`.
-- `adb devices -l`: exit 0, no connected devices. Install, launch, TalkBack, TTS audio, camera, and on-device navigation UI checks: **BLOCKED / NOT RUN**.
-- Windows user environment variable `ACCESSPATH_GEMINI_API_KEY`: absent as of this checkpoint. Cloud request test: **NOT RUN**. No API calls were made.
+- Final layout-fixed APK: `app/build/outputs/apk/debug/app-debug.apk`, 62,226,152 bytes, SHA-256 `F3CDFA6A0F0BF1D68AC2D1E317EB06B1EF5DE5AF49CE3CCE5C8AE5CEBED93BE4`.
+- The phone reconnected after the first ADB check. `adb install -r`: exit 0 (`Success`); `am start`: exit 0; `dumpsys activity` showed `MainActivity` resumed. Real device Android 16, 1080×2400, 440 dpi; model and serial redacted from this report.
+- On-device screenshots: `review-screen.png`, `home-screen.png`, `route-screen.png`, `route-detail.png`, `final-home.png`. `final-home.png` shows the status bar spacing fix. The screenshots are UI evidence, not proof of speech quality or camera accuracy.
+- Human reported **PASS** for audible route speech, Stop silencing it, route/map and controls readable, and live camera preview starting while stationary. TalkBack on this new build: **NOT RUN**. Reroute on device: **NOT RUN**; Dijkstra reroute unit test: **PASS**.
+- Windows user environment variable `ACCESSPATH_GEMINI_API_KEY`: became visible after installation. Cloud request test: **NOT RUN** pending free-tier/billing confirmation. No API calls were made; the key value was never printed or committed.
 - Model: inherited EfficientDet-Lite0 int8; see M01 report for source/hash. The approved 0.4 confidence experiment is in this APK but no physical retest has been run. Existing 0.6 results must not be attributed to this build.
 
 ## Manual review demo after reconnect
@@ -25,4 +27,4 @@ Build a consumer-facing demonstration from the approved M00 shell and M01 camera
 5. Open Settings and switch language and speech speed. Open AI assistant and confirm the unavailable message is honest.
 
 ## Limitations and next action
-Reconnect and authorize the phone, then install and perform the manual review. Verify local key visibility and free-tier status before cloud work. M01 five-class benchmark remains failed/incomplete and requires a separate 0.4 controlled retest. No safe independent navigation claim.
+Verify local key visibility and free-tier status before cloud work. M01 five-class benchmark remains failed/incomplete and requires a separate 0.4 controlled retest. No safe independent navigation claim.

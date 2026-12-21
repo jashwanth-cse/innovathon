@@ -6,7 +6,7 @@ M00 audit performed 2026-12-21. The repository contains planning files only and 
 |---|---|---|---|
 | M00 | Integration lead (provisional) | APPROVED | Debug APK built, 1 unit test passed, installed and launched on Android 16 phone. User confirmed screen, controls, fake event and TalkBack checks work. Lint incomplete. See docs/evidence/M00/report.md. |
 | M01 | Integration lead (provisional) | FAIL — 0.4 RETEST PENDING | Label-only ADB trials at 0.6: person 10/10, chair 9/10, bottle 6/10, backpack 0/10 (confirmed upright retest), cup NOT RUN, valid blank-wall false positives 0/10. User approved a debug-only 0.4 experiment, which built and passed unit tests but has not been physically retested. Five-class gate incomplete. See docs/evidence/M01/report.md. |
-| Review shell | Integration lead | BUILD PASS; DEVICE CHECK BLOCKED | Consumer Compose shell, live vision entry points, simulated venue facilities/route/reroute, TTS and preferences. Nine unit tests pass. USB phone currently absent; Gemini key unavailable in this process. See docs/evidence/review-mvp/report.md. |
+| Review shell | Integration lead | BUILD/INSTALL PASS; PARTIAL DEVICE PASS | Consumer Compose shell, live vision entry points, simulated venue facilities/route/reroute, TTS and preferences. Nine unit tests pass. APK installed and launched on Android 16. Human confirmed speech, Stop, route/map readability and camera preview. TalkBack and live reroute NOT RUN. Gemini key now visible; free-tier/billing confirmation and cloud call pending. See docs/evidence/review-mvp/report.md. |
 | M02 | C (proposed) | NOT STARTED | Verify offline voices |
 | M03 | A/D (confirm) | NOT STARTED | M01/M02 |
 | M04 | B (proposed) | NOT STARTED | Need surveyed venue fixture |
