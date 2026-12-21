@@ -5,18 +5,20 @@ Standalone map editor for owner-reported venue accessibility data. The Android a
 ## Local setup
 
 1. In Firebase project `vali-thunai`, enable Google Auth and create Firestore. Add your local and Hosting domains to Auth authorized domains.
-2. Register a Firebase web app and copy `.env.example` to `.env.local`. Fill in `VITE_FIREBASE_API_KEY` and `VITE_FIREBASE_APP_ID`. Firebase web config is public metadata, not a service-account secret. Never place service-account credentials in this directory.
-3. Run `pnpm install`, then `pnpm dev`. Run `pnpm test` and `pnpm build` before deployment.
+2. Register a Firebase web app and put its web configuration in `.env` or `.env.local` in this directory. Fill in `VITE_FIREBASE_API_KEY` and `VITE_FIREBASE_APP_ID`. Firebase web config is public metadata, not a service-account secret. Never place service-account credentials here.
+3. In the same environment file, add `VITE_GOOGLE_MAPS_API_KEY` for Maps JavaScript API and Places API (New). Add `VITE_GOOGLE_MAP_ID` for vector map tilt. Restrict the browser key to your development and Hosting domains and enable the required APIs in Google Cloud. Google Maps Platform requires a billing account and may incur charges. Rebuild after changing environment variables.
+4. Run `pnpm install --ignore-scripts`, then `node node_modules/vite/bin/vite.js --host 127.0.0.1`. Run `node node_modules/vitest/vitest.mjs run` and `node node_modules/typescript/bin/tsc -b; node node_modules/vite/bin/vite.js build` before deployment. This pnpm version blocks the usual scripts until dependency build scripts are reviewed.
 
-The default map style uses public MapLibre demonstration tiles and location search uses OpenStreetMap Nominatim. These require network access and are unsuitable for guaranteed availability or heavy use. Replace `VITE_MAP_STYLE_URL` with a permitted production style before launch. Search sends the typed place query to Nominatim; the portal does not upload camera, audio, or device location.
+The map and place search use Google's Maps JavaScript API and Places Autocomplete. Selecting a prediction moves the map to that place. The **Edit** tab uses MapLibre demonstration tiles for drawing. A 3D tilt requires a vector Map ID and coverage; satellite imagery remains top-down where Google does not provide 3D. The portal does not upload camera, audio, or device location.
 
 ## Firebase CLI deployment
 
 ```powershell
-cd venue-studio
-pnpm install
-pnpm test
-pnpm build
+cd venue-viewer
+pnpm install --ignore-scripts
+node node_modules/vitest/vitest.mjs run
+node node_modules/typescript/bin/tsc -b
+node node_modules/vite/bin/vite.js build
 firebase login
 firebase use vali-thunai
 firebase deploy --only firestore:rules,firestore:indexes --project vali-thunai
@@ -33,4 +35,4 @@ The `packs` collection stores immutable published documents with `status`, `geoC
 
 ## Known limits
 
-Path endpoint checks do not split geometric crossings into graph junctions. Geometry editing currently supports new drawings and feature metadata; vertex editing and intersection snapping require further work. Firebase emulator rules tests, live sign-in, Firestore save/publish, browser interaction, Hosting deployment, and Android download remain untested.
+Path endpoint checks do not split geometric crossings into graph junctions. Google Maps features are selectable in viewing modes; geometry editing uses the Edit tab. Vertex editing and intersection snapping require further work. Firebase emulator rules tests, live sign-in, Firestore save/publish, browser interaction, Hosting deployment, and Android download remain untested.
