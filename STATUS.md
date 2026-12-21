@@ -4,7 +4,7 @@ M00 audit performed 2026-12-21. The repository contains planning files only and 
 | Module | Owner | State | Evidence / blocker |
 |---|---|---|---|
 | M00 | Integration lead (provisional) | APPROVED | Debug APK built, 1 unit test passed, installed and launched on Android 16 phone. User confirmed screen, controls, fake event and TalkBack checks work. Lint incomplete. See docs/evidence/M00/report.md. |
-| M01 | Integration lead (provisional) | HUMAN BENCHMARK / ADB PENDING | Approved model hash verified; final tally harness built and installed; 5 unit tests pass; live preview/boxes and layout confirmed by user. Accuracy/target tallies, permission denial and background/resume pending; ADB disconnected before tally read. Lint blocked by uncached lint tooling. See docs/evidence/M01/report.md. |
+| M01 | Integration lead (provisional) | FAIL — TUNING APPROVAL GATE | Label-only ADB trials: person 10/10, chair 9/10, bottle 6/10, backpack 0/10 (confirmed upright retest), cup NOT RUN, valid blank-wall false positives 0/10. Bottle/backpack miss the 8/10 target; five-class gate incomplete. Threshold unchanged at 0.6. See docs/evidence/M01/report.md. |
 | M02 | C (proposed) | NOT STARTED | Verify offline voices |
 | M03 | A/D (confirm) | NOT STARTED | M01/M02 |
 | M04 | B (proposed) | NOT STARTED | Need surveyed venue fixture |

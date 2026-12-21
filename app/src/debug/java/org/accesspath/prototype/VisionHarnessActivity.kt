@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.graphics.Matrix
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,6 +52,7 @@ class VisionHarnessActivity : ComponentActivity() {
     private var lastFrameMs by mutableLongStateOf(0L)
     private var inferenceSamples by mutableStateOf(emptyList<Long>())
     private var tally by mutableStateOf(TrialTally())
+    private var lastLoggedAt = 0L
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) running = true else message = "Camera permission denied. Open camera again to retry."
@@ -163,6 +165,12 @@ class VisionHarnessActivity : ComponentActivity() {
                                         (r.bottom / bitmap.height).coerceIn(0f, 1f)
                                     ), now)
                                 } ?: emptyList()
+                                if (now - lastLoggedAt >= 1_000L) {
+                                    val supported = VisionLogic.visible(values, "All", now)
+                                    val labels = if (supported.isEmpty()) "none" else supported.joinToString(",") { "${it.label}:${(it.confidence * 100).toInt()}" }
+                                    Log.i("AccessPathM01", "timeMs=$now labels=$labels inferenceMs=${now - started}")
+                                    lastLoggedAt = now
+                                }
                                 runOnUiThread {
                                     if (running) {
                                         frameWidth = bitmap.width

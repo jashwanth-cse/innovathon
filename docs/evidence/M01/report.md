@@ -42,6 +42,29 @@ The user could see frame/inference counters but had not recorded ground-truth ac
 - Lint `--offline` exit 1 because uncached lint-tool JARs (`intellij-core`, `kotlin-compiler`, `uast`, `play-sdk-proto` at 31.6.1) are required. Lint BLOCKED, not a pass.
 - No camera screenshots or UI dumps were retained; temporary local and on-device files used to read counters were removed.
 
-## Current blocker
+## Earlier USB/tally blocker (resolved)
 
-After the user was asked to run the 60 human-labeled trials, ADB disconnected again. A fresh `adb devices -l` exited 0 with an empty device list. The in-app tally may still be present on the phone, but no tally values have been read or reported. Do not infer true positives, false positives, precision, recall, or target-search pass rate from frame counts. Await the user's completion message and a reconnected device; then read the tally from the app's accessibility UI tree, complete remaining permission/background checks, and record the gate result. Latest pushed M01 checkpoint is `8e2f43e` on `feat/M01`; `main` contains only the approved M00 baseline plus M01 planning. No M01 merge or model publication.
+After the user was asked to run the 60 human-labeled trials, ADB disconnected again. A fresh `adb devices -l` exited 0 with an empty device list. The user then requested an automated reading pipeline, ADB reconnected, and the label-only trial sequence below replaced the unfinished manual tally. Do not infer true positives, false positives, precision, recall, or target-search pass rate from frame counts alone. No M01 merge or model publication.
+
+## Automated label-only physical trials — current gate FAIL
+
+The user requested an easier pipeline in which they point the camera and the engineer reads detections. A debug-only, once-per-second scoped log now records only supported model labels, integer confidence percent, monotonic time and inference duration; no camera image, audio or location is logged. `scripts/m01-sample.ps1` reads that app tag through ADB, takes 10 spaced samples, and counts whether the user-confirmed class appears. The first UI-tree sampling attempt failed because the continuously updating screen did not reach Android's idle state. The log pipeline passed a one-sample diagnostic and then collected the sequences below. The script does not claim ground truth without the user's confirmed scene.
+
+| User-confirmed scene | Match readings / 10 | Notes |
+|---|---:|---|
+| Person visible | 10/10 | One consenting person was requested; indoor artificial light. |
+| Chair visible | 9/10 | One sample had no supported detection. |
+| Bottle visible | 6/10 | Below provisional 8/10 target-search gate. |
+| Backpack visible, first setup | 0/10 | Open/dark bag viewed from above. |
+| Backpack visible, upright retest | 0/10 | A second, closed, front-facing backpack clearly filled the live preview; all ten readings were `none`. Below gate. |
+| Cup | NOT RUN | User had no cup available. |
+| Blank wall, visually verified | 0/10 false detections | All ten readings were `none`. |
+
+An earlier claimed negative sequence showed chair labels in 10/10 samples, but a temporary preview check revealed chairs and people in frame. That sequence is INVALID and excluded; it is not counted as false positives. All temporary preview images were deleted after inspection and were not committed. No raw camera frames were retained by the app or the evidence workflow.
+
+- **Conditions and interpretation:** V2334, Android 16/API 36, MediaPipe Tasks Vision 0.10.35 CPU, EfficientDet-Lite0 int8 version 1, 320×320 model input, prototype confidence threshold 0.6, indoor artificial light. Each class sequence sampled the same object/scene at spaced times with slight user-directed angle changes, so the samples are correlated and do not establish general recall. Boxes were not annotated, so IoU and formal precision/recall are NOT MEASURED. Camera-to-event latency and peak PSS are NOT MEASURED. The user previously confirmed preview/boxes and the layout fix.
+- **Performance/stability:** A scoped same-process detector log contained 560 samples across 607,711 ms, with maximum logged gap 8,649 ms; the process remained active with no observed crash over this span. This supports a controlled >5-minute stability observation, though thermal conditions were not measured. Later scoped PSS snapshot 152,438 KB; prior snapshots 291,095 KB, 303,596 KB and 307,878 KB. These are observations, not a measured peak. Latest visible on-screen inference p50/p95 was 99/117 ms, processed FPS 10.0 while the upright backpack was framed. A prior snapshot was 95/105 ms and 9.8 FPS. Model hash and bytes are recorded above.
+- **Automated checks and APK:** Final logging build `:app:testDebugUnitTest :app:assembleDebug` PASS (exit 0), 5/5 unit tests PASS. PowerShell sampler syntax PASS. Final installed APK `app/build/outputs/apk/debug/app-debug.apk`, 62,197,991 bytes, SHA-256 `D12D20BAB164B7B9EFC3DDBAD7A278F79B520CEEEF4EBBBCF4D2D9C7D1CBF70E`. Lint BLOCKED by uncached lint-tool JARs. Instrumentation NOT RUN. Permission denial/retry and background/resume physical checks NOT RUN after the failed accuracy gate. No second model downloaded, no threshold changed, no M02 work.
+- **Gate result:** FAIL at current threshold and available fixtures. Bottle 6/10 and backpack 0/10 miss the 8/10 targeted-search criterion. Cup and full 60 labeled trials are incomplete. The valid blank-wall set had 0/10 false detections. Do not claim five-class live detection or safe navigation.
+- **Changed files in this checkpoint:** debug `VisionHarnessActivity.kt` adds scoped label-only logging; `scripts/m01-sample.ps1` adds ADB sampling pipeline; STATUS.md and this report record evidence. Model weights remain ignored and absent from Git.
+- **Exact next approval question:** Approve a debug-only confidence-threshold experiment from 0.6 to 0.4 using the same model, with repeat controlled positive and negative trials? This does not change the gate threshold itself. Separately, provide a cup fixture for the five-class criterion, or approve a revised scope/gate. No alternative model download is approved.
