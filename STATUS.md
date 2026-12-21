@@ -1,11 +1,12 @@
 # AccessPath — shared development status
-Review-phase priority changed by user on 2026-12-21: build a cohesive consumer-facing MVP, with cloud AI if a free-tier key and safe proxy are available. Earlier module sequencing and offline-first MVP rules are superseded by that user request; safety and honest evidence rules remain. Existing M00/M01 results are preserved. Review app implementation is IN PROGRESS on `feat/M01` until the working tree can be safely branched.
+Review-phase priority changed by user on 2026-12-21: build a cohesive consumer-facing MVP, with cloud AI if a free-tier key and safe proxy are available. Earlier module sequencing and offline-first MVP rules are superseded by that user request; safety and honest evidence rules remain. Existing M00/M01 results are preserved. Review app implementation is on `feat/review-mvp`.
 M00 audit performed 2026-12-21. The repository contains planning files only and has no commits or Android project. Local JDK 21, Android SDK platforms 34–37, build tools, Gradle distributions and Android dependency cache were found. ADB lists no device. No build or device test has run. Integration lead coordinates edits.
 
 | Module | Owner | State | Evidence / blocker |
 |---|---|---|---|
 | M00 | Integration lead (provisional) | APPROVED | Debug APK built, 1 unit test passed, installed and launched on Android 16 phone. User confirmed screen, controls, fake event and TalkBack checks work. Lint incomplete. See docs/evidence/M00/report.md. |
-| M01 | Integration lead (provisional) | FAIL — TUNING APPROVAL GATE | Label-only ADB trials: person 10/10, chair 9/10, bottle 6/10, backpack 0/10 (confirmed upright retest), cup NOT RUN, valid blank-wall false positives 0/10. Bottle/backpack miss the 8/10 target; five-class gate incomplete. Threshold unchanged at 0.6. See docs/evidence/M01/report.md. |
+| M01 | Integration lead (provisional) | FAIL — 0.4 RETEST PENDING | Label-only ADB trials at 0.6: person 10/10, chair 9/10, bottle 6/10, backpack 0/10 (confirmed upright retest), cup NOT RUN, valid blank-wall false positives 0/10. User approved a debug-only 0.4 experiment, which built and passed unit tests but has not been physically retested. Five-class gate incomplete. See docs/evidence/M01/report.md. |
+| Review shell | Integration lead | BUILD PASS; DEVICE CHECK BLOCKED | Consumer Compose shell, live vision entry points, simulated venue facilities/route/reroute, TTS and preferences. Nine unit tests pass. USB phone currently absent; Gemini key unavailable in this process. See docs/evidence/review-mvp/report.md. |
 | M02 | C (proposed) | NOT STARTED | Verify offline voices |
 | M03 | A/D (confirm) | NOT STARTED | M01/M02 |
 | M04 | B (proposed) | NOT STARTED | Need surveyed venue fixture |
