@@ -15,6 +15,8 @@ adb shell am start -n org.accesspath.prototype/.MainActivity
 
 The debug APK bundles the previously approved local object detector. The `0.4` confidence experiment has not passed the M01 five-class physical gate. Camera observations are informational only. The sample venue map, facility names, distances, and simulated block are illustrations, not surveyed data.
 
+The dark home screen has a **Speak a command** control. It launches the phone's speech service only after a tap; that service may use network. Verified spoken requests are “Take me to the restroom” and “Explore my surroundings.” Other supported phrases are parsed locally but have not been physically tested. No background listening or wake word is implemented.
+
 ## Optional text AI demo
 
 Only the text a user types and explicitly sends with **Ask AI** goes to Gemini. The key stays on the computer. Camera, microphone, and location are not sent. The computer and phone must stay connected by USB.
