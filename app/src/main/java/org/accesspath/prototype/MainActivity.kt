@@ -253,7 +253,7 @@ class MainActivity : ComponentActivity() {
                 speechStatus = ""
             }
             fun openVision(target: String = "All", consumer: Boolean = true) {
-                if (BuildConfig.DEBUG) startActivity(Intent().setClassName(this@MainActivity, "org.accesspath.prototype.VisionHarnessActivity").putExtra("target", target).putExtra("autoStart", true).putExtra("consumer", consumer))
+                startActivity(Intent(this@MainActivity, VisionHarnessActivity::class.java).putExtra("target", target).putExtra("autoStart", true).putExtra("consumer", consumer))
             }
             fun openCampus(destinationId: String? = null, profile: CampusProfile? = null) {
                 speech.stop()

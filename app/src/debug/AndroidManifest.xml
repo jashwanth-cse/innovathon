@@ -3,6 +3,5 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application android:usesCleartextTraffic="false">
-        <activity android:name=".VisionHarnessActivity" android:exported="false" android:label="M01 vision harness" />
     </application>
 </manifest>

@@ -256,6 +256,7 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
             try {
                 if (!running) { opening = false; return@addListener }
                 val provider = future.get()
+                if (assets.list("")?.contains("efficientdet_lite0_int8.tflite") == true) {
                 val options = ObjectDetector.ObjectDetectorOptions.builder()
                     .setBaseOptions(BaseOptions.builder().setModelAssetPath("efficientdet_lite0_int8.tflite").build())
                     .setRunningMode(RunningMode.IMAGE)
@@ -263,6 +264,7 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                     .setMaxResults(10)
                     .build()
                 detector = ObjectDetector.createFromOptions(this, options)
+                }
                 val selectedInfo = provider.getCameraInfo(CameraSelector.DEFAULT_BACK_CAMERA)
                 val camera2Info = Camera2CameraInfo.from(selectedInfo)
                 val afModes = camera2Info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES) ?: intArrayOf()

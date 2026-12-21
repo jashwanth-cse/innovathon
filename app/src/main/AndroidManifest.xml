@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application android:allowBackup="false" android:label="Vali Thunai" android:icon="@drawable/vali_thunai_icon" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name=".VisionHarnessActivity" android:exported="false" android:label="Vali Thunai vision" />
         <activity android:name=".CurrencyScanActivity" android:exported="false" android:label="Count money" />
         <activity android:name=".CampusActivity" android:exported="false" android:label="Vali Thunai campus map" />
         <activity android:name=".SritNavigationActivity" android:exported="false" android:label="SRIT campus navigation" />
