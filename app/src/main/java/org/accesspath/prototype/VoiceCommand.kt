@@ -25,6 +25,8 @@ sealed interface VoiceCommand {
     data object Repeat : VoiceCommand
     data object Stop : VoiceCommand
     data object Home : VoiceCommand
+    data object Next : VoiceCommand
+    data object Back : VoiceCommand
     data object Tamil : VoiceCommand
     data object Hindi : VoiceCommand
     data object English : VoiceCommand
@@ -50,6 +52,8 @@ object VoiceCommandRouter {
             listOf("உணவகம்", "சாப்பாட்டு", "கழிப்பறை", "விடுதி", "அரங்கம்", "மேடை", "कैंटीन", "भोजनालय", "शौचालय", "छात्रावास", "सभागार", "मंच").any { it in q } -> VoiceCommand.SritDestination(q)
             q.contains("மீண்டும் சொல்") || q.contains("दोहराओ") -> VoiceCommand.Repeat
             q.contains("முகப்பு") || q.contains("मुखपृष्ठ") -> VoiceCommand.Home
+            q == "next" || q == "அடுத்து" || q == "आगे" -> VoiceCommand.Next
+            q == "back" || q == "பின்னால்" || q == "वापस" -> VoiceCommand.Back
             q.contains("count my money") || q.contains("identify this note") || q.contains("how much money do i have") -> VoiceCommand.CountCurrency
             q.contains("open campus map") || q.contains("srit map") || q.contains("campus map") -> VoiceCommand.SritMap
             q.contains("choose accessible route") || q.contains("accessibility first") -> VoiceCommand.CampusProfileChoice(CampusProfile.ACCESSIBILITY_FIRST)

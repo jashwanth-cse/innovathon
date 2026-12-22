@@ -198,7 +198,7 @@ class CampusActivity : ComponentActivity() {
                     }, modifier = Modifier.fillMaxSize())
                     Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Button(onClick = { playing = false; speech.stop(); finish() }, modifier = Modifier.heightIn(min = 52.dp)) { Text("Back") }
+                            Button(onClick = { playing = false; speech.stop(); finish() }, modifier = Modifier.heightIn(min = 56.dp)) { Text("‹") }
                             Card(Modifier.weight(1f), shape = RoundedCornerShape(18.dp), elevation = 4.dp, backgroundColor = AccessPathColors.card) {
                                 Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                                     Text("Campus", style = MaterialTheme.typography.h6, color = AccessPathColors.text, fontWeight = FontWeight.Bold)

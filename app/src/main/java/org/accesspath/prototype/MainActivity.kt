@@ -16,6 +16,7 @@ import android.view.View
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -227,6 +228,10 @@ class MainActivity : ComponentActivity() {
             var language by remember { mutableStateOf(settings.getString("language", "en") ?: "en") }
             var welcomed by remember { mutableStateOf(settings.getBoolean("welcomed", false)) }
             var screen by remember { mutableStateOf(if (welcomed) "home" else "welcome") }
+            BackHandler(screen != "home" && screen != "welcome") {
+                speech.stop()
+                screen = when (screen) { "privacy" -> "features"; "features" -> "welcome"; else -> "home" }
+            }
             var destination by remember { mutableStateOf("restroom") }
             var navigation by remember { mutableStateOf(NavigationSession()) }
             var showDestinations by remember { mutableStateOf(false) }
@@ -315,6 +320,8 @@ class MainActivity : ComponentActivity() {
                         VoiceCommand.Repeat -> if (screen == "navigate") speak(navigation.spokenSummary()) else if (screen == "outdoor") speak(outdoorStatus) else if (lastSpoken.isNotBlank()) speak(lastSpoken)
                         VoiceCommand.Stop -> { speech.stop(); ++outdoorRequestId; stopOutdoorTracking(); outdoorRoute = null; navigation = navigation.stop(); screen = "home"; speechStatus = "Guidance stopped" }
                         VoiceCommand.Home -> screen = "home"
+                        VoiceCommand.Next -> if (screen == "welcome") screen = "features" else if (screen == "features") screen = "privacy"
+                        VoiceCommand.Back -> screen = when (screen) { "privacy" -> "features"; "features" -> "welcome"; else -> "home" }
                         VoiceCommand.Tamil -> { language = "ta"; AppLanguage.set(this@MainActivity, AppLanguage.TAMIL); recreate() }
                         VoiceCommand.Hindi -> { language = "hi"; AppLanguage.set(this@MainActivity, AppLanguage.HINDI); recreate() }
                         VoiceCommand.English -> { language = "en"; AppLanguage.set(this@MainActivity, AppLanguage.ENGLISH); recreate() }
@@ -322,17 +329,29 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            LaunchedEffect(screen, speechReady, language) {
+                if (speechReady && screen in listOf("welcome", "features", "privacy")) {
+                    speak(when(screen) {
+                        "welcome" -> when(language) { "ta" -> "வழித்துணைக்கு வரவேற்கிறோம். மொழியைத் தேர்ந்தெடுத்து அடுத்து என்பதை அழுத்துங்கள்."; "hi" -> "वली तुनै में स्वागत है। भाषा चुनें और आगे बढ़ें।"; else -> "Welcome to Vali Thunai. Choose a language, then continue." }
+                        "features" -> when(language) { "ta" -> "குரல் வழி உதவி. சுற்றுப்புறம், வழிகள், பண நோட்டுகளை அறியலாம்."; "hi" -> "आवाज़ से आसपास, रास्तों और नोटों की जानकारी पाएँ।"; else -> "Use voice to explore, follow mapped routes and count notes." }
+                        else -> when(language) { "ta" -> "தனியுரிமை. ஒப்புதல் அளித்தால் மட்டுமே கேமரா படங்கள் Gemini-க்கு அனுப்பப்படும். அடுத்ததாகத் தொடங்கலாம்."; "hi" -> "गोपनीयता। आपकी सहमति पर ही कैमरे की तस्वीरें Gemini को भेजी जाएँगी।"; else -> "Privacy. Camera images go to Gemini only with your consent. You can begin without cloud consent." }
+                    })
+                }
+            }
             AccessPathTheme {
                 Surface(color = pale, modifier = Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (screen != "welcome") {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                if (screen != "home") Button(onClick = { screen = "home" }) { Text(label("Back", "பின்செல்")) }
+                                if (screen != "home") Button(onClick = { speech.stop(); screen = when(screen) { "privacy" -> "features"; "features" -> "welcome"; else -> "home" } }, modifier = Modifier.heightIn(min = 56.dp)) { Text("‹") }
                                 Text("Vali Thunai", style = MaterialTheme.typography.h4, color = deepTeal, fontWeight = FontWeight.Bold)
                             }
                         }
-                        if (screen != "welcome" && screen != "home") {
+                        if (screen !in listOf("welcome", "features", "privacy", "home")) {
                             PrimaryAction(if (listening) "Listening…" else label("●  Speak a command", "●  கட்டளை பேசுங்கள்"), "Open device speech recognition") { listen(language) }
+                        }
+                        if (screen in listOf("welcome", "features", "privacy")) {
+                            PrimaryAction(getString(R.string.speak_command), "Speak next, back, or a language") { listen(language) }
                         }
                         when (screen) {
                             "welcome" -> {
@@ -343,12 +362,23 @@ class MainActivity : ComponentActivity() {
                                 PrimaryAction("English", "Hear English") { language = "en"; AppLanguage.set(this@MainActivity, AppLanguage.ENGLISH); recreate() }
                                 PrimaryAction("தமிழ்", "தமிழில் கேளுங்கள்") { language = "ta"; AppLanguage.set(this@MainActivity, AppLanguage.TAMIL); recreate() }
                                 PrimaryAction("हिन्दी", "हिन्दी सुनें") { language = "hi"; AppLanguage.set(this@MainActivity, AppLanguage.HINDI); recreate() }
+                                PrimaryAction(label("Continue", "தொடரவும்"), label("Open home", "முகப்பைத் திறக்கவும்")) {
+                                    screen = "features"
+                                }
+                            }
+                            "features" -> {
+                                Text(when(language) { "ta" -> "குரல் வழி உதவி"; "hi" -> "आवाज़ से सहायता"; else -> "Explore with your voice" }, style = MaterialTheme.typography.h5)
+                                Text(when(language) { "ta" -> "சுற்றுப்புறத்தைக் கேளுங்கள், பொருளைத் தேடுங்கள், வரைபடத்தைப் பாருங்கள், பணத்தை எண்ணுங்கள்."; "hi" -> "आसपास देखें, चीज़ें खोजें, मानचित्र देखें और पैसे गिनें।"; else -> "Explore surroundings, find objects, view mapped routes and count notes. Tap the large home button to open the camera. Use Ask on the camera screen to speak a question." })
+                                PrimaryAction(when(language) { "ta" -> "அடுத்து"; "hi" -> "आगे"; else -> "Next" }, "Privacy and permissions") { screen = "privacy" }
+                            }
+                            "privacy" -> {
+                                Text(when(language) { "ta" -> "தனியுரிமை மற்றும் அனுமதிகள்"; "hi" -> "गोपनीयता और अनुमतियाँ"; else -> "Privacy and permissions" }, style = MaterialTheme.typography.h5)
+                                Text(when(language) { "ta" -> "கேமரா அனுமதி காட்சிக்கு தேவை. ஒப்புதல் அளித்தால் தேர்ந்தெடுக்கப்பட்ட படங்கள் Gemini-க்கு அனுப்பப்படும். பண நோட்டுப் படம் தனி சேவைக்கு அனுப்பப்படும். இடத் தகவல் வெளிப்புற வழிக்கான சேவைக்கு அனுப்பப்படும். குரல் அறிதல் சாதனச் சேவையைப் பயன்படுத்தலாம்."; "hi" -> "कैमरे की अनुमति दृश्य के लिए चाहिए। सहमति देने पर चुनी हुई तस्वीरें Gemini को भेजी जाती हैं। नोट की तस्वीर अलग सेवा को भेजी जाती है। बाहरी मार्ग के लिए स्थान सेवा को भेजा जाता है। आवाज़ पहचान फ़ोन की सेवा इस्तेमाल कर सकती है।"; else -> "Camera access enables live preview. With your consent, selected camera frames go to Gemini. Currency images go to a separate recognition service. Outdoor route requests share your location with the route service. Voice recognition may use your device's speech service." })
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                    Text("Allow cloud camera descriptions", modifier = Modifier.weight(1f))
+                                    Text(when(language) { "ta" -> "Gemini காட்சி ஒப்புதல்"; "hi" -> "Gemini दृश्य सहमति"; else -> "Allow Gemini camera processing" }, modifier = Modifier.weight(1f))
                                     Switch(checked = cloudConsent, onCheckedChange = { cloudConsent = it; settings.edit().putBoolean("cloud_vision_consent", it).apply() })
                                 }
-                                Text("When enabled, sampled camera images are sent directly to Gemini while Explore or Find is active.", color = AccessPathColors.muted)
-                                PrimaryAction(label("Continue", "தொடரவும்"), label("Open home", "முகப்பைத் திறக்கவும்")) {
+                                PrimaryAction(when(language) { "ta" -> "தொடங்கு"; "hi" -> "शुरू करें"; else -> "Get started" }, "Open home") {
                                     welcomed = true; settings.edit().putBoolean("welcomed", true).apply(); screen = "home"
                                 }
                             }
@@ -369,7 +399,6 @@ class MainActivity : ComponentActivity() {
                                     Button(onClick = { speech.stop(); speechStatus = "Stopped" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(when (language) { "ta" -> "நிறுத்து"; "hi" -> "रोकें"; else -> "Stop" }) }
                                     Button(onClick = { screen = "settings" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(label("Settings", "அமைப்புகள்")) }
                                 }
-                                Text("Camera observations cannot establish a clear path.", color = AccessPathColors.muted)
                                 if (locationStatus != "Location not requested") Text(locationStatus, color = AccessPathColors.muted)
                             }
                             "facilities" -> {
@@ -467,6 +496,7 @@ class MainActivity : ComponentActivity() {
                                 PrimaryAction("English", "Select English") { language = "en"; AppLanguage.set(this@MainActivity, AppLanguage.ENGLISH); recreate() }
                                 PrimaryAction("தமிழ்", "தமிழைத் தேர்ந்தெடுக்கவும்") { language = "ta"; AppLanguage.set(this@MainActivity, AppLanguage.TAMIL); recreate() }
                                 PrimaryAction("हिन्दी", "हिन्दी चुनें") { language = "hi"; AppLanguage.set(this@MainActivity, AppLanguage.HINDI); recreate() }
+                                PrimaryAction(when(language) { "ta" -> "அறிமுகத்தை மீண்டும் காண்க"; "hi" -> "परिचय फिर देखें"; else -> "Replay introduction" }, "Open onboarding") { screen = "welcome" }
                                 PrimaryAction(if (slowSpeech) "Speech speed: slow" else "Speech speed: normal", "Change speech speed") { slowSpeech = !slowSpeech; settings.edit().putBoolean("slow_speech", slowSpeech).apply() }
                                 PrimaryAction(if (vibration) "Vibration preference: on" else "Vibration preference: off", "Change vibration preference") { vibration = !vibration; settings.edit().putBoolean("vibration", vibration).apply() }
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

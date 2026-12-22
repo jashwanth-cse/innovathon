@@ -201,6 +201,7 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Card(shape = RoundedCornerShape(24.dp), elevation = 7.dp, backgroundColor = AccessPathColors.card) {
                             Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                                Button(onClick = { speech.stop(); finish() }, modifier = Modifier.heightIn(min = 56.dp)) { Text("‹") }
                                 Text(destination?.let { GuidanceLanguage.place(it.name, AppLanguage.selected(this@SritNavigationActivity)) } ?: "SRIT Campus", color = AccessPathColors.primary,
                                      style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.Bold)
                                 Text(if (paused) when(AppLanguage.selected(this@SritNavigationActivity)) { AppLanguage.TAMIL -> "வழிகாட்டல் இடைநிறுத்தப்பட்டது"; AppLanguage.HINDI -> "मार्गदर्शन रुका है"; else -> "Guidance paused" } else spokenInstruction,

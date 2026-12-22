@@ -184,6 +184,7 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                     }, modifier = Modifier.fillMaxSize())
                     Card(backgroundColor = Color(0xECFFFFFF), shape = RoundedCornerShape(22.dp), modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp).fillMaxWidth()) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { stopCamera(); finish() }, modifier = Modifier.heightIn(min = 56.dp)) { Text("‹") }
                             Text(when(AppLanguage.selected(this@VisionHarnessActivity)) { AppLanguage.TAMIL -> if (target == "All") "சுற்றுப்புறம்" else "${GuidanceLanguage.objectName(target, AppLanguage.TAMIL)} தேடல்"; AppLanguage.HINDI -> if (target == "All") "आसपास देखें" else "${GuidanceLanguage.objectName(target, AppLanguage.HINDI)} खोजें"; else -> if (target == "All") "EXPLORE" else "FIND ${target.uppercase()}" }, color = AccessPathColors.primary, style = MaterialTheme.typography.h6)
                             Text(when(AppLanguage.selected(this@VisionHarnessActivity)) { AppLanguage.TAMIL -> if (cloudEnabled) "கவனிக்கிறது" else "காட்சி உதவி நிறுத்தப்பட்டுள்ளது"; AppLanguage.HINDI -> if (cloudEnabled) "देखा जा रहा है" else "दृश्य सहायता रुकी है"; else -> if (cloudEnabled) "Observing" else "Visual assistance paused" }, color = AccessPathColors.text)
                         }
@@ -333,7 +334,7 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                         maybeAdjustExposure(quality, capturedAt)
                         maybeAdjustTorch(quality, capturedAt)
                         poorFrames = if (quality.issue == null) 0 else poorFrames + 1
-                        if (poorFrames >= 2 && consumer && cloudEnabled && capturedAt - lastQualityNoticeAt > 8_000) {
+                        if (poorFrames >= 2 && consumer && cloudEnabled && quality.angularSpeedDegreesPerSecond <= 25.0 && capturedAt - lastQualityNoticeAt > 12_000) {
                             lastQualityNoticeAt = capturedAt
                             runOnUiThread {
                                 cameraQualityIssue = quality.issue

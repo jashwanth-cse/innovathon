@@ -95,6 +95,7 @@ class CurrencyScanActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                         Surface(shape = RoundedCornerShape(22.dp), elevation = 8.dp, color = AccessPathColors.card.copy(alpha = 0.96f)) {
                             Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                                Button(onClick = { finish() }, modifier = Modifier.heightIn(min = 56.dp)) { Text("‹") }
                                 Text(getString(R.string.count_money), style = MaterialTheme.typography.h5, color = AccessPathColors.text)
                                 Text(phase, color = AccessPathColors.muted)
                             }
