@@ -19,6 +19,17 @@ class SritRouteTrackerTest {
         assertEquals("Turn left", progress.direction)
     }
 
+    @Test fun turnOrientationMatchesGeographicEastAndSouthAxes() {
+        assertEquals("Turn left", SritRouteTracker.turnAt(route, 1))
+        val right = CampusRoute(
+            listOf(CampusPathPoint("a", "Start", CampusPoint(0.0, 0.0)),
+                CampusPathPoint("b", "Junction", CampusPoint(20.0, 0.0)),
+                CampusPathPoint("c", "End", CampusPoint(20.0, 20.0))),
+            listOf(CampusSegment("ab", 20.0, emptyList()), CampusSegment("bc", 20.0, emptyList())),
+            40.0, CampusProfile.SHORTEST)
+        assertEquals("Turn right", SritRouteTracker.turnAt(right, 1))
+    }
+
     @Test fun arrivalRequiresRouteEndProximity() {
         assertFalse(SritRouteTracker.project(route, CampusPoint(15.0, 25.1)).arrived)
         assertTrue(SritRouteTracker.project(route, CampusPoint(19.0, 21.0)).arrived)

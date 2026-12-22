@@ -82,6 +82,7 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
     private var callback: LocationCallback? = null
     private val sensors by lazy { getSystemService(SENSOR_SERVICE) as SensorManager }
     private var heading by mutableFloatStateOf(0f)
+    private var lastHeadingCameraAt = 0L
     private var fix by mutableStateOf<Location?>(null)
     private var gpsMessage by mutableStateOf("Finding GPS position…")
     private var gpsHealthy = false
@@ -93,6 +94,11 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
     private var lastTurnIndex = -1
     private var arrivalSamples = 0
     private var offRouteSamples = 0
+    private var lastStopCueAt = 0L
+    private fun stopCue() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastStopCueAt >= 10_000L) { GuidanceHaptics.play(this, GuidanceCue.STOP); lastStopCueAt = now }
+    }
     private var lastAccepted: Location? = null
     private var lastFresh: Location? = null
     private lateinit var speech: TextToSpeech
@@ -329,7 +335,7 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
         progress = null
         gpsMessage = message
         spokenInstruction = "Stop and assess your surroundings"
-        if (wasHealthy && speechReady) speech.speak(message, TextToSpeech.QUEUE_FLUSH, null, "srit-uncertain")
+        if (wasHealthy) { stopCue(); speak(message) }
     }
 
     private fun reroute() {
@@ -451,6 +457,7 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
             offRouteSamples++
             if (offRouteSamples >= 2) {
                 gpsMessage = "Off mapped route. Stop and assess; recalculating."
+                stopCue()
                 reroute()
             }
             return
@@ -463,7 +470,7 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
         updateMarker(candidate.matched)
         if (candidate.arrived && location.accuracy <= 6f) {
             arrivalSamples++
-            if (arrivalSamples >= 2) { speak("Near ${destination?.name}. Confirm the entrance before proceeding."); paused = true }
+            if (arrivalSamples >= 2) { GuidanceHaptics.play(this, GuidanceCue.ARRIVAL); speak("Near ${destination?.name}. Confirm the entrance before proceeding."); paused = true }
         } else arrivalSamples = 0
         if (!paused && candidate.nextIndex != lastTurnIndex) {
             val distanceToTurn = active.points.take(candidate.nextIndex + 1).zipWithNext().sumOf { (a, b) ->
@@ -471,8 +478,11 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
             } - candidate.alongMeters
             if (distanceToTurn in 0.0..20.0 && location.accuracy <= 8f) {
                 val turn = SritRouteTracker.turnAt(active, candidate.nextIndex)
-                if (turn != "Continue straight" && turn != "Continue") speak(GuidanceLanguage.approachingTurn(distanceToTurn.toInt(), turn, AppLanguage.selected(this)))
-                lastTurnIndex = candidate.nextIndex
+                if (turn != "Continue straight" && turn != "Continue") {
+                    GuidanceHaptics.play(this, if (turn == "Turn left") GuidanceCue.LEFT else GuidanceCue.RIGHT)
+                    speak(GuidanceLanguage.approachingTurn(distanceToTurn.toInt(), turn, AppLanguage.selected(this)))
+                    lastTurnIndex = candidate.nextIndex
+                }
             }
         }
     }
@@ -529,7 +539,15 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
         SensorManager.getRotationMatrixFromVector(matrix, event.values)
         SensorManager.getOrientation(matrix, orientation)
         val degrees = ((Math.toDegrees(orientation[0].toDouble()) + 360) % 360).toFloat()
-        if (kotlin.math.abs(degrees - heading) > 3f) heading = degrees
+        val delta = kotlin.math.abs(((degrees - heading + 540f) % 360f) - 180f)
+        if (delta > 3f) heading = degrees
+        val now = SystemClock.uptimeMillis()
+        if (delta > 8f && now - lastHeadingCameraAt > 600L && markerPoint != null) {
+            lastHeadingCameraAt = now
+            map?.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
+                .target(map?.cameraPosition?.target ?: return).zoom(map?.cameraPosition?.zoom ?: 18.4)
+                .tilt(55.0).bearing(heading.toDouble()).build()), 500)
+        }
     }
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
     override fun onStart() {
