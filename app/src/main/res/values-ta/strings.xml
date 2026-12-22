@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">வழித்துணை</string>
+    <string name="language">மொழி</string>
+    <string name="speak_command">கட்டளையைப் பேசுங்கள்</string>
+    <string name="speech_unavailable">இந்த மொழிக்கான பேச்சு வசதி இல்லை. தொடு கட்டுப்பாடுகளைப் பயன்படுத்துங்கள் அல்லது பொருத்தமான குரலை நிறுவுங்கள்.</string>
+    <string name="count_money">பணத்தை எண்ணுங்கள்</string>
+    <string name="rescan">மீண்டும் படமெடு</string>
+    <string name="repeat">மீண்டும் சொல்</string>
+    <string name="home">முகப்பு</string>
+    <string name="scan_total">மதிப்பிடப்பட்ட மொத்தம்</string>
+    <string name="scan_position">கேமரா காட்சியில் நோட்டுகளை எங்கு வேண்டுமானாலும் வையுங்கள்</string>
+    <string name="scan_reading">நோட்டுகளைப் படிக்கிறது…</string>
+    <string name="scan_complete">படிப்பு முடிந்தது</string>
+    <string name="scan_no_notes">நோட்டுகள் அடையாளம் காணப்படவில்லை</string>
+    <string name="scan_unavailable">பணத்தை எண்ண முடியவில்லை. மீண்டும் முயற்சிக்கவும்.</string>
+</resources>

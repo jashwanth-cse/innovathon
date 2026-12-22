@@ -45,6 +45,7 @@ import java.util.concurrent.Executors
 
 /** Sends only the one image selected for a requested scan; frames are never persisted. */
 class CurrencyScanActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(AppLanguage.localized(newBase))
     private val cameraExecutor = Executors.newSingleThreadExecutor()
     private val networkExecutor = Executors.newSingleThreadExecutor()
     private var cameraProvider: ProcessCameraProvider? = null
@@ -71,9 +72,9 @@ class CurrencyScanActivity : ComponentActivity() {
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { response ->
         val phrase = response.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.lowercase().orEmpty()
         when {
-            "rescan" in phrase || "scan again" in phrase || "count" in phrase || "identify" in phrase -> beginScan()
-            "repeat" in phrase -> if (lastSpoken.isNotBlank()) say(lastSpoken)
-            "home" in phrase || "stop" in phrase -> finish()
+            listOf("repeat", "மீண்டும் சொல்", "दोहराओ").any { it in phrase } -> if (lastSpoken.isNotBlank()) say(lastSpoken)
+            listOf("rescan", "scan again", "count", "identify", "மீண்டும்", "படமெடு", "फिर", "स्कैन").any { it in phrase } -> beginScan()
+            listOf("home", "stop", "முகப்பு", "நிறுத்து", "मुखपृष्ठ", "रुको").any { it in phrase } -> finish()
             phrase.isNotBlank() -> say("Say rescan, repeat, or home.")
         }
     }
@@ -83,7 +84,7 @@ class CurrencyScanActivity : ComponentActivity() {
         window.statusBarColor = android.graphics.Color.rgb(236, 254, 255)
         window.navigationBarColor = android.graphics.Color.rgb(236, 254, 255)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        tts = TextToSpeech(this) { code -> ttsReady = code == TextToSpeech.SUCCESS; if (ttsReady) say("Hold the notes flat in good light. I will scan automatically when the image is clear.") }
+        tts = TextToSpeech(this) { code -> ttsReady = code == TextToSpeech.SUCCESS; if (ttsReady) say(getString(R.string.scan_position)) }
         setContent {
             AccessPathTheme {
                 Box(Modifier.fillMaxSize().background(AccessPathColors.background)) {
@@ -94,7 +95,7 @@ class CurrencyScanActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
                         Surface(shape = RoundedCornerShape(22.dp), elevation = 8.dp, color = AccessPathColors.card.copy(alpha = 0.96f)) {
                             Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                                Text("Count money", style = MaterialTheme.typography.h5, color = AccessPathColors.text)
+                                Text(getString(R.string.count_money), style = MaterialTheme.typography.h5, color = AccessPathColors.text)
                                 Text(phase, color = AccessPathColors.muted)
                             }
                         }
@@ -102,16 +103,16 @@ class CurrencyScanActivity : ComponentActivity() {
                             result?.let { amount ->
                                 Surface(shape = RoundedCornerShape(22.dp), elevation = 8.dp, color = AccessPathColors.card.copy(alpha = 0.96f)) {
                                     Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                                        Text("Estimated total", color = AccessPathColors.muted)
+                                        Text(getString(R.string.scan_total), color = AccessPathColors.muted)
                                         Text("${if (amount.currency.equals("INR", true)) "₹" else amount.currency} ${amount.totalAmount}", style = MaterialTheme.typography.h4, color = AccessPathColors.primary)
                                         amount.notes.forEach { Text("${it.count} × ${it.denomination} = ${it.subtotal}", color = AccessPathColors.text) }
                                     }
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Button(onClick = { listen() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Speak") }
-                                Button(onClick = { beginScan() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Rescan") }
-                                Button(onClick = { finish() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Home") }
+                                Button(onClick = { listen() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(getString(R.string.speak_command)) }
+                                Button(onClick = { beginScan() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(getString(R.string.rescan)) }
+                                Button(onClick = { finish() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(getString(R.string.home)) }
                             }
                         }
                     }
@@ -164,7 +165,7 @@ class CurrencyScanActivity : ComponentActivity() {
         if (!retry) scanAttempts = 0
         scanGeneration++
         result = null
-        phase = "Hold notes anywhere in the camera view"
+        phase = getString(R.string.scan_position)
         goodFrames = 0
         captureInFlight = false
         scanStartedAt = SystemClock.uptimeMillis()
@@ -175,7 +176,7 @@ class CurrencyScanActivity : ComponentActivity() {
         val selected = capture ?: run { captureInFlight = false; return }
         val generation = scanGeneration
         scanAttempts++
-        phase = "Reading notes…"
+        phase = getString(R.string.scan_reading)
         selected.takePicture(cameraExecutor, object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
                 try {
@@ -206,11 +207,11 @@ class CurrencyScanActivity : ComponentActivity() {
             captureInFlight = false
             if (outcome.isSuccess) {
                 result = outcome.getOrNull()
-                phase = if (result?.totalNotes == 0) "No notes identified" else "Scan complete"
+                phase = if (result?.totalNotes == 0) getString(R.string.scan_no_notes) else getString(R.string.scan_complete)
                 result?.let { if (it.totalNotes == 0 && scanAttempts < 3) retryAfterAdjustment(generation)
-                    else say(it.spoken()) }
+                    else say(it.spoken(AppLanguage.selected(this))) }
             } else {
-                phase = when (val error = outcome.exceptionOrNull()) {
+                phase = if (AppLanguage.selected(this) != AppLanguage.ENGLISH) getString(R.string.scan_unavailable) else when (val error = outcome.exceptionOrNull()) {
                     is UnknownHostException -> "Currency service is unreachable. Check the service URL and connection."
                     is SocketTimeoutException -> "The scan is taking too long. Please try again."
                     is CurrencyServiceException -> error.message ?: "Currency scan failed. Please try again."
@@ -249,14 +250,14 @@ class CurrencyScanActivity : ComponentActivity() {
         tts.stop()
         try { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, AppLanguage.selected(this@CurrencyScanActivity).speechTag)
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Say rescan, repeat, or home")
         }) } catch (_: Exception) { phase = "Speech control is unavailable. Use the buttons below." }
     }
 
     private fun say(message: String) {
         if (ttsReady && active) {
-            tts.language = Locale("en", "IN")
+            if (tts.setLanguage(Locale.forLanguageTag(AppLanguage.selected(this).speechTag)) < 0) { phase = getString(R.string.speech_unavailable); return }
             tts.speak(message, TextToSpeech.QUEUE_FLUSH, null, "currency")
             lastSpoken = message
         }

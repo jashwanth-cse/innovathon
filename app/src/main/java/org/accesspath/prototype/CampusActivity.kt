@@ -39,6 +39,7 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 
 class CampusActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(AppLanguage.localized(newBase))
     private lateinit var speech: TextToSpeech
     private var speechReady by mutableStateOf(false)
     private var heard by mutableStateOf("")
@@ -50,7 +51,7 @@ class CampusActivity : ComponentActivity() {
 
     private fun speak(text: String) {
         if (!speechReady) return
-        speech.language = Locale.US
+        if (speech.setLanguage(Locale.forLanguageTag(AppLanguage.selected(this).speechTag)) < 0) return
         speech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "campus-guidance")
     }
 
@@ -60,7 +61,7 @@ class CampusActivity : ComponentActivity() {
             listening = true
             voiceLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, AppLanguage.selected(this@CampusActivity).speechTag)
                 putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a campus map command")
             })
         } catch (_: Exception) { listening = false; speak("Voice control is unavailable. Use the map controls.") }

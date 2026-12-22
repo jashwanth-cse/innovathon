@@ -26,6 +26,7 @@ sealed interface VoiceCommand {
     data object Stop : VoiceCommand
     data object Home : VoiceCommand
     data object Tamil : VoiceCommand
+    data object Hindi : VoiceCommand
     data object English : VoiceCommand
     data object Unknown : VoiceCommand
 }
@@ -35,6 +36,20 @@ object VoiceCommandRouter {
         val q = raw.lowercase().trim()
         return when {
             q.contains("stop") || q.contains("நிறுத்து") -> VoiceCommand.Stop
+            q.contains("रुको") || q.contains("बंद करो") -> VoiceCommand.Stop
+            q.contains("भाषा हिंदी") || q.contains("हिंदी भाषा") || q.contains("हिन्दी") -> VoiceCommand.Hindi
+            q.contains("தமிழ்") -> VoiceCommand.Tamil
+            q.contains("language english") || q.contains("अंग्रेज़ी") -> VoiceCommand.English
+            q.contains("பணத்தை எண்ணு") || q.contains("என்னிடம் எவ்வளவு பணம்") || q.contains("पैसे गिनो") || q.contains("मेरे पास कितने पैसे") -> VoiceCommand.CountCurrency
+            q.contains("சுற்றுப்புறம்") || q.contains("आसपास") -> VoiceCommand.Explore
+            q.contains("பாட்டில்") || q.contains("बोतल") -> VoiceCommand.Find("bottle")
+            q.contains("நாற்காலி") || q.contains("कुर्सी") -> VoiceCommand.Find("chair")
+            q.contains("மனிதர்") || q.contains("व्यक्ति") -> VoiceCommand.Find("person")
+            q.contains("பை") || q.contains("बैग") -> VoiceCommand.Find("backpack")
+            q.contains("கோப்பை") || q.contains("कप") -> VoiceCommand.Find("cup")
+            listOf("உணவகம்", "சாப்பாட்டு", "கழிப்பறை", "விடுதி", "அரங்கம்", "மேடை", "कैंटीन", "भोजनालय", "शौचालय", "छात्रावास", "सभागार", "मंच").any { it in q } -> VoiceCommand.SritDestination(q)
+            q.contains("மீண்டும் சொல்") || q.contains("दोहराओ") -> VoiceCommand.Repeat
+            q.contains("முகப்பு") || q.contains("मुखपृष्ठ") -> VoiceCommand.Home
             q.contains("count my money") || q.contains("identify this note") || q.contains("how much money do i have") -> VoiceCommand.CountCurrency
             q.contains("open campus map") || q.contains("srit map") || q.contains("campus map") -> VoiceCommand.SritMap
             q.contains("choose accessible route") || q.contains("accessibility first") -> VoiceCommand.CampusProfileChoice(CampusProfile.ACCESSIBILITY_FIRST)

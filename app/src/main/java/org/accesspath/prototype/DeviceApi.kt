@@ -75,10 +75,12 @@ class DeviceApi(private val context: Context) {
 
     private fun gemini(parts: JSONArray, vision: Boolean): String {
         val apiKey = key("gemini") ?: error("Gemini key missing")
+        val language = AppLanguage.selected(context).promptName
         val instruction = if (vision) "Describe only the supplied camera frame. Give one concise visible observation. Do not infer a clear path, distance, or safety. If unclear, say view unclear. No general advice."
             else "Answer concisely. Do not claim a path is clear or safe."
+        val localizedInstruction = "$instruction Respond entirely in natural $language. Do not mix languages or include English translations unless the user explicitly asks."
         val request = JSONObject()
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", instruction))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", localizedInstruction))))
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
             .put("generationConfig", JSONObject().put("maxOutputTokens", if (vision) 100 else 180).put("temperature", .2))
         val response = post("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", apiKey, request, "x-goog-api-key")

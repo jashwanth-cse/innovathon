@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Vali Thunai</string>
+    <string name="language">Language</string>
+    <string name="speak_command">Speak a command</string>
+    <string name="speech_unavailable">Speech is unavailable for this language. Use the touch controls or install a compatible voice.</string>
+    <string name="count_money">Count money</string>
+    <string name="rescan">Rescan</string>
+    <string name="repeat">Repeat</string>
+    <string name="home">Home</string>
+    <string name="scan_total">Estimated total</string>
+    <string name="scan_position">Hold notes anywhere in the camera view</string>
+    <string name="scan_reading">Reading notes…</string>
+    <string name="scan_complete">Scan complete</string>
+    <string name="scan_no_notes">No notes identified</string>
+    <string name="scan_unavailable">Currency scan could not finish. Please try again.</string>
+</resources>

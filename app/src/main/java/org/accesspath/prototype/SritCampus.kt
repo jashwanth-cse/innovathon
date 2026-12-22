@@ -17,6 +17,17 @@ class SritCampus private constructor(val graph: CampusGraph, val places: List<Sr
     fun geographic(point: CampusPoint) = Pair(west + (point.x - margin) / scaleX, north - (point.y - margin) / scaleY)
     fun matchDestination(phrase: String): SritPlace? {
         val q = phrase.lowercase()
+        val aliases = mapOf(
+            "canteen" to listOf("உணவகம்", "சாப்பாட்டு", "कैंटीन", "भोजनालय"),
+            "washroom" to listOf("கழிப்பறை", "शौचालय", "वॉशरूम"),
+            "hostel" to listOf("விடுதி", "छात्रावास"),
+            "auditorium" to listOf("அரங்கம்", "सभागार"),
+            "stage" to listOf("மேடை", "मंच"),
+            "parking" to listOf("வாகன நிறுத்தம்", "पार्किंग")
+        )
+        aliases.entries.firstOrNull { (_, words) -> words.any { it in q } }?.let { (key, _) ->
+            places.firstOrNull { key in it.name.lowercase() }?.let { return it }
+        }
         return places.firstOrNull { it.name.lowercase() in q || it.id.removePrefix("poi_").replace('_', ' ') in q }
             ?: when {
                 "parking" in q -> places.firstOrNull { it.id == "poi_parking_slot" }

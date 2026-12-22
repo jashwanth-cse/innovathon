@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">वली तुनै</string>
+    <string name="language">भाषा</string>
+    <string name="speak_command">आदेश बोलें</string>
+    <string name="speech_unavailable">इस भाषा के लिए बोलने की सुविधा उपलब्ध नहीं है। स्पर्श नियंत्रण इस्तेमाल करें या संगत आवाज़ स्थापित करें।</string>
+    <string name="count_money">पैसे गिनें</string>
+    <string name="rescan">फिर से स्कैन करें</string>
+    <string name="repeat">दोहराएँ</string>
+    <string name="home">मुखपृष्ठ</string>
+    <string name="scan_total">अनुमानित कुल राशि</string>
+    <string name="scan_position">नोटों को कैमरे की तस्वीर में कहीं भी रखें</string>
+    <string name="scan_reading">नोट पढ़े जा रहे हैं…</string>
+    <string name="scan_complete">स्कैन पूरा हुआ</string>
+    <string name="scan_no_notes">कोई नोट पहचाना नहीं गया</string>
+    <string name="scan_unavailable">पैसे नहीं गिने जा सके। कृपया फिर कोशिश करें।</string>
+</resources>

@@ -7,7 +7,17 @@ import java.util.UUID
 
 data class CurrencyNote(val denomination: Long, val count: Int, val subtotal: Long)
 data class CurrencyResult(val currency: String, val notes: List<CurrencyNote>, val totalNotes: Int, val totalAmount: Long) {
-    fun spoken(): String {
+    fun spoken(language: AppLanguage = AppLanguage.ENGLISH): String {
+        if (language == AppLanguage.TAMIL) {
+            if (totalNotes == 0) return "பண நோட்டுகள் எதுவும் அடையாளம் காணப்படவில்லை. மீண்டும் முயற்சிக்கவும்."
+            val parts = notes.joinToString(" மற்றும் ") { "${it.denomination} ரூபாய் மதிப்புள்ள ${it.count} நோட்டுகள்" }
+            return "$parts கண்டறியப்பட்டன. மதிப்பிடப்பட்ட மொத்தம் $totalAmount ரூபாய்."
+        }
+        if (language == AppLanguage.HINDI) {
+            if (totalNotes == 0) return "कोई नोट पहचाना नहीं गया। कृपया फिर कोशिश करें।"
+            val parts = notes.joinToString(" और ") { "${it.denomination} रुपये के ${it.count} नोट" }
+            return "$parts मिले। अनुमानित कुल राशि $totalAmount रुपये है।"
+        }
         if (totalNotes == 0) return "I could not identify any currency notes. Please reposition them and rescan."
         val label = if (currency.equals("INR", true) || currency == "₹") "rupees" else currency
         val parts = notes.joinToString(" and ") { "${countWords(it.count)} ${if (it.count == 1) "note" else "notes"} of ${it.denomination} $label each" }

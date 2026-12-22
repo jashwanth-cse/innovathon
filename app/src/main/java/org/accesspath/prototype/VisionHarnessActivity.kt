@@ -62,6 +62,12 @@ import kotlin.math.sqrt
 import org.json.JSONObject
 
 class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(AppLanguage.localized(newBase))
+    private fun speakLocalized(message: String, id: String) {
+        if (voice.setLanguage(java.util.Locale.forLanguageTag(AppLanguage.selected(this).speechTag)) >= 0)
+            voice.speak(message, TextToSpeech.QUEUE_FLUSH, null, id)
+        else cloudObservation = getString(R.string.speech_unavailable)
+    }
     private val executor = Executors.newSingleThreadExecutor()
     private val cloudExecutor = Executors.newSingleThreadExecutor()
     private val deviceApi by lazy { DeviceApi(this) }
@@ -158,8 +164,8 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                     }, modifier = Modifier.fillMaxSize())
                     Card(backgroundColor = Color(0xECFFFFFF), shape = RoundedCornerShape(22.dp), modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(16.dp).fillMaxWidth()) {
                         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (target == "All") "EXPLORE" else "FIND ${target.uppercase()}", color = AccessPathColors.primary, style = MaterialTheme.typography.h6)
-                            Text(if (cloudEnabled) "Observing" else "Visual assistance paused", color = AccessPathColors.text)
+                            Text(when(AppLanguage.selected(this@VisionHarnessActivity)) { AppLanguage.TAMIL -> if (target == "All") "சுற்றுப்புறம்" else "${GuidanceLanguage.objectName(target, AppLanguage.TAMIL)} தேடல்"; AppLanguage.HINDI -> if (target == "All") "आसपास देखें" else "${GuidanceLanguage.objectName(target, AppLanguage.HINDI)} खोजें"; else -> if (target == "All") "EXPLORE" else "FIND ${target.uppercase()}" }, color = AccessPathColors.primary, style = MaterialTheme.typography.h6)
+                            Text(when(AppLanguage.selected(this@VisionHarnessActivity)) { AppLanguage.TAMIL -> if (cloudEnabled) "கவனிக்கிறது" else "காட்சி உதவி நிறுத்தப்பட்டுள்ளது"; AppLanguage.HINDI -> if (cloudEnabled) "देखा जा रहा है" else "दृश्य सहायता रुकी है"; else -> if (cloudEnabled) "Observing" else "Visual assistance paused" }, color = AccessPathColors.text)
                         }
                     }
                     Card(backgroundColor = Color(0xF2FFFFFF), shape = RoundedCornerShape(22.dp), modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).fillMaxWidth()) {
@@ -169,8 +175,8 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                                 Button(onClick = {
                                     cloudEnabled = !cloudEnabled && getSharedPreferences("accesspath_preferences", MODE_PRIVATE).getBoolean("cloud_vision_consent", false)
                                     cloudObservation = if (cloudEnabled) "Observing…" else "Visual assistance paused"
-                                }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(if (cloudEnabled) "Pause" else "Resume") }
-                                Button(onClick = { stopCamera(); finish() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Stop") }
+                                }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(when(AppLanguage.selected(this@VisionHarnessActivity)) { AppLanguage.TAMIL -> if (cloudEnabled) "இடைநிறுத்து" else "தொடர்"; AppLanguage.HINDI -> if (cloudEnabled) "रोकें" else "जारी रखें"; else -> if (cloudEnabled) "Pause" else "Resume" }) }
+                                Button(onClick = { stopCamera(); finish() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(when(AppLanguage.selected(this@VisionHarnessActivity)) { AppLanguage.TAMIL -> "முடி"; AppLanguage.HINDI -> "बंद करें"; else -> "Stop" }) }
                             }
                         }
                     }
@@ -310,8 +316,8 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                             lastQualityNoticeAt = capturedAt
                             runOnUiThread {
                                 cameraQualityIssue = quality.issue
-                                cloudObservation = quality.issue ?: "Camera view unclear."
-                                voice.speak(cloudObservation, TextToSpeech.QUEUE_FLUSH, null, "quality-warning")
+                                cloudObservation = GuidanceLanguage.cameraIssue(quality.issue ?: "Camera view unclear.", AppLanguage.selected(this@VisionHarnessActivity))
+                                speakLocalized(cloudObservation, "quality-warning")
                             }
                         } else if (quality.issue == null && cameraQualityIssue != null) runOnUiThread { cameraQualityIssue = null }
                         val raw = image.toBitmap()
@@ -481,7 +487,7 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                         cloudObservation = "Waiting for a fresh scene description…"
                     } else if (spoken != lastAnnouncement && SystemClock.uptimeMillis() - lastAnnouncementAt > 6000L) {
                         lastCloudSpeechFrameAt = now
-                        voice.speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "cloud-observation")
+                        speakLocalized(spoken, "cloud-observation")
                         lastAnnouncement = spoken
                         lastAnnouncementAt = SystemClock.uptimeMillis()
                     }

@@ -47,6 +47,7 @@ private val pale = AccessPathColors.background
 private val sky = AccessPathColors.soft
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(AppLanguage.localized(newBase))
     private lateinit var speech: TextToSpeech
     private var speechReady by mutableStateOf(false)
     private var speechStatus by mutableStateOf("")
@@ -210,7 +211,7 @@ class MainActivity : ComponentActivity() {
             listening = true
             voiceLauncher.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (language == "ta") "ta-IN" else "en-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, AppLanguage.entries.firstOrNull { it.code == language }?.speechTag ?: "en-IN")
                 putExtra(RecognizerIntent.EXTRA_PROMPT, "Say an AccessPath command")
             })
         } catch (_: Exception) { listening = false; speechStatus = "Speech recognition unavailable on this phone." }
@@ -242,11 +243,19 @@ class MainActivity : ComponentActivity() {
             var aiBusy by remember { mutableStateOf(false) }
             var lastSpoken by remember { mutableStateOf("") }
             val isTamil = language == "ta"
-            fun label(en: String, ta: String) = if (isTamil) ta else en
+            fun label(en: String, ta: String) = when (language) {
+                "ta" -> ta
+                "hi" -> mapOf(
+                    "Back" to "वापस", "Welcome. Choose your language." to "स्वागत है। अपनी भाषा चुनें।",
+                    "Ready to listen" to "सुनने के लिए तैयार", "●  Speak a command" to "●  आदेश बोलें",
+                    "Continue" to "आगे बढ़ें", "Settings" to "सेटिंग्स", "Facilities" to "सुविधाएँ"
+                )[en] ?: en
+                else -> en
+            }
             fun speak(text: String) {
-                if (!speechReady) { speechStatus = label("Speech is unavailable on this phone", "இந்த சாதனத்தில் பேச்சு கிடைக்கவில்லை"); return }
-                val result = speech.setLanguage(if (isTamil) Locale("ta", "IN") else Locale.US)
-                if (result < 0) { speechStatus = label("Selected offline voice is unavailable", "தேர்ந்தெடுத்த குரல் கிடைக்கவில்லை"); return }
+                if (!speechReady) { speechStatus = getString(R.string.speech_unavailable); return }
+                val result = speech.setLanguage(Locale.forLanguageTag(AppLanguage.entries.firstOrNull { it.code == language }?.speechTag ?: "en-IN"))
+                if (result < 0) { speechStatus = getString(R.string.speech_unavailable); return }
                 speech.setSpeechRate(if (slowSpeech) 0.75f else 1f)
                 speech.speak(text, TextToSpeech.QUEUE_FLUSH, null, "accesspath")
                 lastSpoken = text
@@ -306,8 +315,9 @@ class MainActivity : ComponentActivity() {
                         VoiceCommand.Repeat -> if (screen == "navigate") speak(navigation.spokenSummary()) else if (screen == "outdoor") speak(outdoorStatus) else if (lastSpoken.isNotBlank()) speak(lastSpoken)
                         VoiceCommand.Stop -> { speech.stop(); ++outdoorRequestId; stopOutdoorTracking(); outdoorRoute = null; navigation = navigation.stop(); screen = "home"; speechStatus = "Guidance stopped" }
                         VoiceCommand.Home -> screen = "home"
-                        VoiceCommand.Tamil -> { language = "ta"; settings.edit().putString("language", language).apply(); speak("தமிழ் தேர்ந்தெடுக்கப்பட்டது") }
-                        VoiceCommand.English -> { language = "en"; settings.edit().putString("language", language).apply(); speak("English selected") }
+                        VoiceCommand.Tamil -> { language = "ta"; AppLanguage.set(this@MainActivity, AppLanguage.TAMIL); recreate() }
+                        VoiceCommand.Hindi -> { language = "hi"; AppLanguage.set(this@MainActivity, AppLanguage.HINDI); recreate() }
+                        VoiceCommand.English -> { language = "en"; AppLanguage.set(this@MainActivity, AppLanguage.ENGLISH); recreate() }
                         VoiceCommand.Unknown -> speak("Try explore, find bottle, open campus map, library, restroom, nearby facilities, or stop.")
                     }
                 }
@@ -330,8 +340,9 @@ class MainActivity : ComponentActivity() {
                                 Text("Vali Thunai", style = MaterialTheme.typography.h3, color = deepTeal, fontWeight = FontWeight.Bold)
                                 Text(label("Welcome. Choose your language.", "வரவேற்கிறோம். உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்."), style = MaterialTheme.typography.h5)
                                 Text(label("Assistive prototype. Keep using your cane, guide dog, or sighted support.", "இது ஒரு உதவி முன்மாதிரி. வழக்கமான நடமாட்ட உதவியைத் தொடர்ந்து பயன்படுத்தவும்."))
-                                PrimaryAction("English", "Hear English") { language = "en"; settings.edit().putString("language", language).apply(); speak("English selected") }
-                                PrimaryAction("தமிழ்", "தமிழில் கேளுங்கள்") { language = "ta"; settings.edit().putString("language", language).apply(); speak("தமிழ் தேர்ந்தெடுக்கப்பட்டது") }
+                                PrimaryAction("English", "Hear English") { language = "en"; AppLanguage.set(this@MainActivity, AppLanguage.ENGLISH); recreate() }
+                                PrimaryAction("தமிழ்", "தமிழில் கேளுங்கள்") { language = "ta"; AppLanguage.set(this@MainActivity, AppLanguage.TAMIL); recreate() }
+                                PrimaryAction("हिन्दी", "हिन्दी सुनें") { language = "hi"; AppLanguage.set(this@MainActivity, AppLanguage.HINDI); recreate() }
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Text("Allow cloud camera descriptions", modifier = Modifier.weight(1f))
                                     Switch(checked = cloudConsent, onCheckedChange = { cloudConsent = it; settings.edit().putBoolean("cloud_vision_consent", it).apply() })
@@ -347,16 +358,17 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.height(24.dp))
                                 Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
                                     Button(onClick = { listen(language) }, modifier = Modifier.size(220.dp), shape = CircleShape) {
-                                        Text(if (listening) "Listening…" else "●\nSpeak", style = MaterialTheme.typography.h5)
+                                        Text(if (listening) when(language) { "ta" -> "கேட்கிறது…"; "hi" -> "सुन रहा है…"; else -> "Listening…" }
+                                            else "●\n" + getString(R.string.speak_command), style = MaterialTheme.typography.h5)
                                     }
                                 }
                                 Spacer(Modifier.height(24.dp))
-                                Text("Try “Explore my surroundings”, “Count my money”, or “Take me to the canteen”.", color = AccessPathColors.muted)
-                                PrimaryAction("SRIT campus map", "Open live GPS campus navigation") { openSrit() }
-                                PrimaryAction("Count money", "Open currency scanner") { speech.stop(); startActivity(Intent(this@MainActivity, CurrencyScanActivity::class.java)) }
+                                Text(when (language) { "ta" -> "‘சுற்றுப்புறத்தைப் பார்’, ‘பணத்தை எண்ணு’, அல்லது ‘உணவகத்திற்குப் போ’ என்று சொல்லுங்கள்."; "hi" -> "‘आसपास देखो’, ‘पैसे गिनो’ या ‘कैंटीन ले चलो’ बोलें।"; else -> "Try “Explore my surroundings”, “Count my money”, or “Take me to the canteen”." }, color = AccessPathColors.muted)
+                                PrimaryAction(when (language) { "ta" -> "SRIT வளாக வரைபடம்"; "hi" -> "SRIT परिसर मानचित्र"; else -> "SRIT campus map" }, "Open live GPS campus navigation") { openSrit() }
+                                PrimaryAction(getString(R.string.count_money), "Open currency scanner") { speech.stop(); startActivity(Intent(this@MainActivity, CurrencyScanActivity::class.java)) }
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Button(onClick = { speech.stop(); speechStatus = "Stopped" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Stop") }
-                                    Button(onClick = { screen = "settings" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text("Settings") }
+                                    Button(onClick = { speech.stop(); speechStatus = "Stopped" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(when (language) { "ta" -> "நிறுத்து"; "hi" -> "रोकें"; else -> "Stop" }) }
+                                    Button(onClick = { screen = "settings" }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(label("Settings", "அமைப்புகள்")) }
                                 }
                                 Text("Camera observations cannot establish a clear path.", color = AccessPathColors.muted)
                                 if (locationStatus != "Location not requested") Text(locationStatus, color = AccessPathColors.muted)
@@ -453,8 +465,9 @@ class MainActivity : ComponentActivity() {
                                         catch (_: Exception) { "Key could not be saved." }
                                 }, enabled = orsKeyInput.isNotBlank()) { Text("Save outdoor route key") }
                                 if (keyStatus.isNotBlank()) Text(keyStatus)
-                                PrimaryAction("English", "Select English") { language = "en"; settings.edit().putString("language", language).apply() }
-                                PrimaryAction("தமிழ்", "தமிழைத் தேர்ந்தெடுக்கவும்") { language = "ta"; settings.edit().putString("language", language).apply() }
+                                PrimaryAction("English", "Select English") { language = "en"; AppLanguage.set(this@MainActivity, AppLanguage.ENGLISH); recreate() }
+                                PrimaryAction("தமிழ்", "தமிழைத் தேர்ந்தெடுக்கவும்") { language = "ta"; AppLanguage.set(this@MainActivity, AppLanguage.TAMIL); recreate() }
+                                PrimaryAction("हिन्दी", "हिन्दी चुनें") { language = "hi"; AppLanguage.set(this@MainActivity, AppLanguage.HINDI); recreate() }
                                 PrimaryAction(if (slowSpeech) "Speech speed: slow" else "Speech speed: normal", "Change speech speed") { slowSpeech = !slowSpeech; settings.edit().putBoolean("slow_speech", slowSpeech).apply() }
                                 PrimaryAction(if (vibration) "Vibration preference: on" else "Vibration preference: off", "Change vibration preference") { vibration = !vibration; settings.edit().putBoolean("vibration", vibration).apply() }
                                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

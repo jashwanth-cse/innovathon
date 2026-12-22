@@ -65,6 +65,7 @@ import kotlin.math.max
 
 /** GPS-only outdoor SRIT navigation. The legacy fictional campus remains a separate activity. */
 class SritNavigationActivity : ComponentActivity(), SensorEventListener {
+    override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(AppLanguage.localized(newBase))
     private lateinit var campus: SritCampus
     private lateinit var mapView: MapView
     private var map: MapLibreMap? = null
@@ -148,7 +149,7 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
                     lineColor("#0E7490"), lineWidth(4f), lineOpacity(.75f)))
                 for (index in 0 until places.length()) {
                     val feature = places.getJSONObject(index)
-                    val label = feature.getJSONObject("properties").getString("name")
+                    val label = GuidanceLanguage.place(feature.getJSONObject("properties").getString("name"), AppLanguage.selected(this@SritNavigationActivity))
                     val sourceId = "srit-place-$index"
                     val imageId = "srit-label-$index"
                     style.addSource(GeoJsonSource(sourceId, FeatureCollection.fromJson(
@@ -200,13 +201,13 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Card(shape = RoundedCornerShape(24.dp), elevation = 7.dp, backgroundColor = AccessPathColors.card) {
                             Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                                Text(destination?.name ?: "SRIT Campus", color = AccessPathColors.primary,
+                                Text(destination?.let { GuidanceLanguage.place(it.name, AppLanguage.selected(this@SritNavigationActivity)) } ?: "SRIT Campus", color = AccessPathColors.primary,
                                      style = MaterialTheme.typography.subtitle1, fontWeight = FontWeight.Bold)
-                                Text(if (paused) "Guidance paused" else spokenInstruction,
+                                Text(if (paused) when(AppLanguage.selected(this@SritNavigationActivity)) { AppLanguage.TAMIL -> "வழிகாட்டல் இடைநிறுத்தப்பட்டது"; AppLanguage.HINDI -> "मार्गदर्शन रुका है"; else -> "Guidance paused" } else spokenInstruction,
                                      color = AccessPathColors.text, style = MaterialTheme.typography.h6,
                                      fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 val remaining = progress?.remainingMeters
-                                if (remaining != null && !paused) Text("About ${remaining.toInt()} m remaining",
+                                if (remaining != null && !paused) Text(when(AppLanguage.selected(this@SritNavigationActivity)) { AppLanguage.TAMIL -> "சுமார் ${remaining.toInt()} மீட்டர் மீதம்"; AppLanguage.HINDI -> "लगभग ${remaining.toInt()} मीटर शेष"; else -> "About ${remaining.toInt()} m remaining" },
                                     color = AccessPathColors.muted, style = MaterialTheme.typography.body1)
                                 Text(gpsMessage, color = AccessPathColors.muted, style = MaterialTheme.typography.caption,
                                      maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -216,7 +217,7 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
                     Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(14.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = ::listen, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
-                            Text(if (listening) "Listening" else "Speak")
+                            Text(when(AppLanguage.selected(this@SritNavigationActivity)) { AppLanguage.TAMIL -> if(listening) "கேட்கிறது" else "பேசுங்கள்"; AppLanguage.HINDI -> if(listening) "सुन रहा है" else "बोलें"; else -> if(listening) "Listening" else "Speak" })
                         }
                         Button(onClick = { if (paused) resume() else pause() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
                             Text(if (paused) "Resume" else "Pause")
@@ -286,7 +287,8 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
     }
     private fun speak(message: String) {
         spokenInstruction = message
-        if (speechReady) speech.speak(message, TextToSpeech.QUEUE_FLUSH, null, "srit-guidance")
+        if (speechReady && speech.setLanguage(Locale.forLanguageTag(AppLanguage.selected(this).speechTag)) >= 0) speech.speak(message, TextToSpeech.QUEUE_FLUSH, null, "srit-guidance")
+        else if (speechReady) gpsMessage = getString(R.string.speech_unavailable)
     }
     private fun listen() {
         speech.stop()
@@ -294,7 +296,7 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
             listening = true
             voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, AppLanguage.selected(this@SritNavigationActivity).speechTag)
                 putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a campus destination or navigation command")
             })
         } catch (_: Exception) { listening = false; gpsMessage = "Voice input unavailable. Use the map controls." }
@@ -312,7 +314,7 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
     }
     private fun choose(phrase: String) {
         val place = campus.matchDestination(phrase)
-        if (place == null) { speak("That destination is not on the campus map."); return }
+        if (place == null) { speak(when(AppLanguage.selected(this)) { AppLanguage.TAMIL -> "அந்த இடம் வளாக வரைபடத்தில் இல்லை."; AppLanguage.HINDI -> "वह स्थान परिसर के मानचित्र में नहीं है।"; else -> "That destination is not on the campus map." }); return }
         destination = place
         updateDestinationLayer()
         paused = false
@@ -334,7 +336,7 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
         val current = lastFresh ?: fix
         val age = current?.let { (SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos) / 1_000_000 }
         if (current == null || !current.hasAccuracy() || age == null || !SritFixPolicy.usableForRoute(age, current.accuracy)) {
-            route = null; progress = null; gpsMessage = "Waiting for an accurate GPS position before routing."
+            route = null; progress = null; gpsMessage = when(AppLanguage.selected(this)) { AppLanguage.TAMIL -> "துல்லியமான இருப்பிடத் தகவலுக்காகக் காத்திருக்கிறது. வழிகாட்டல் நிறுத்தப்பட்டுள்ளது."; AppLanguage.HINDI -> "सटीक स्थान की प्रतीक्षा है। मार्गदर्शन रुका हुआ है।"; else -> "Waiting for an accurate GPS position before routing." }
             return
         }
         val point = campus.local(current.longitude, current.latitude)
@@ -348,7 +350,7 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
         updateRouteLayer()
         if (route == null) speak("No mapped walking route to ${place.name}.")
         else {
-            speak("Route to ${place.name}. Follow the mapped path; its entrance is not verified.")
+            speak(when(AppLanguage.selected(this)) { AppLanguage.TAMIL -> "${GuidanceLanguage.place(place.name, AppLanguage.TAMIL)} செல்ல வரைபடப் பாதை கிடைத்தது. நுழைவிடம் சரிபார்க்கப்படவில்லை."; AppLanguage.HINDI -> "${GuidanceLanguage.place(place.name, AppLanguage.HINDI)} तक मानचित्र मार्ग मिला। प्रवेश द्वार सत्यापित नहीं है।"; else -> "Route to ${place.name}. Follow the mapped path; its entrance is not verified." })
             progress = SritRouteTracker.project(route!!, point)
             updateMarker(progress!!.matched)
         }
@@ -456,7 +458,7 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
         val old = progress
         if (old != null && candidate.alongMeters + 5 < old.alongMeters) return
         progress = candidate
-        if (!paused) spokenInstruction = candidate.direction
+        if (!paused) spokenInstruction = GuidanceLanguage.direction(candidate.direction, AppLanguage.selected(this))
         updateMarker(candidate.matched)
         if (candidate.arrived && location.accuracy <= 6f) {
             arrivalSamples++
@@ -468,7 +470,7 @@ class SritNavigationActivity : ComponentActivity(), SensorEventListener {
             } - candidate.alongMeters
             if (distanceToTurn in 0.0..20.0 && location.accuracy <= 8f) {
                 val turn = SritRouteTracker.turnAt(active, candidate.nextIndex)
-                if (turn != "Continue straight" && turn != "Continue") speak("In about ${distanceToTurn.toInt()} metres, $turn.")
+                if (turn != "Continue straight" && turn != "Continue") speak(GuidanceLanguage.approachingTurn(distanceToTurn.toInt(), turn, AppLanguage.selected(this)))
                 lastTurnIndex = candidate.nextIndex
             }
         }
