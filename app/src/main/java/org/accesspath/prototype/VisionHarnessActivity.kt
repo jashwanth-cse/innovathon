@@ -18,6 +18,8 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.speech.tts.TextToSpeech
+import android.speech.RecognizerIntent
+import android.content.Intent
 import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -74,6 +76,24 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
     private lateinit var voice: TextToSpeech
     private var cloudEnabled by mutableStateOf(false)
     private val cloudBusy = AtomicBoolean(false)
+    @Volatile private var pendingQuestion: String? = null
+    private val voiceQuestion = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { response ->
+        val heard = response.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (!heard.isNullOrBlank()) {
+            pendingQuestion = heard.take(180)
+            lastCloudAt = 0L
+            cloudObservation = heard
+        }
+    }
+    private fun listenToQuestion() {
+        voice.stop()
+        try {
+            voiceQuestion.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, AppLanguage.selected(this@VisionHarnessActivity).speechTag)
+            })
+        } catch (_: Exception) { cloudObservation = getString(R.string.speech_unavailable) }
+    }
     @Volatile private var lastCloudAt = 0L
     @Volatile private var cloudSlow = false
     private var lastAnnouncement = ""
@@ -176,6 +196,7 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                                     cloudEnabled = !cloudEnabled && getSharedPreferences("accesspath_preferences", MODE_PRIVATE).getBoolean("cloud_vision_consent", false)
                                     cloudObservation = if (cloudEnabled) "Observing…" else "Visual assistance paused"
                                 }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(when(AppLanguage.selected(this@VisionHarnessActivity)) { AppLanguage.TAMIL -> if (cloudEnabled) "இடைநிறுத்து" else "தொடர்"; AppLanguage.HINDI -> if (cloudEnabled) "रोकें" else "जारी रखें"; else -> if (cloudEnabled) "Pause" else "Resume" }) }
+                                Button(onClick = { listenToQuestion() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(when(AppLanguage.selected(this@VisionHarnessActivity)) { AppLanguage.TAMIL -> "கேளுங்கள்"; AppLanguage.HINDI -> "पूछें"; else -> "Ask" }) }
                                 Button(onClick = { stopCamera(); finish() }, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) { Text(when(AppLanguage.selected(this@VisionHarnessActivity)) { AppLanguage.TAMIL -> "முடி"; AppLanguage.HINDI -> "बंद करें"; else -> "Stop" }) }
                             }
                         }
@@ -437,7 +458,7 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
 
     private fun maybeSendCloudFrame(bitmap: Bitmap) {
         val now = SystemClock.uptimeMillis()
-        if (!cloudEnabled || now - lastCloudAt < 5000L || !cloudBusy.compareAndSet(false, true)) return
+        if (!cloudEnabled || (pendingQuestion == null && now - lastCloudAt < 2500L) || !cloudBusy.compareAndSet(false, true)) return
         lastCloudAt = now
         if (!deviceApi.hasKey("gemini")) {
             cloudBusy.set(false)
@@ -446,6 +467,8 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
             return
         }
         val sampledTarget = target
+        val sampledQuestion = pendingQuestion
+        pendingQuestion = null
         val frame = try { bitmap.copy(Bitmap.Config.ARGB_8888, false) } catch (_: Exception) { null }
         if (frame == null) { cloudBusy.set(false); return }
         cloudExecutor.execute {
@@ -469,7 +492,7 @@ class VisionHarnessActivity : ComponentActivity(), SensorEventListener {
                 }
                 Log.i("AccessPathCloud", "jpegWidth=$sentWidth jpegHeight=$sentHeight jpegBytes=${bytes.size} quality=$sentQuality")
                 if (bytes.size > 900_000) throw IllegalStateException("Image too large")
-                JSONObject().put("speech", deviceApi.describe(bytes, sampledTarget))
+                JSONObject().put("speech", deviceApi.describe(bytes, sampledTarget, sampledQuestion))
             } catch (error: Exception) {
                 if (error is ApiHttpException && error.statusCode == 429) lastCloudAt = SystemClock.uptimeMillis() + 30_000L
                 Log.w("AccessPathCloud", "visionRequestFailed=${error.javaClass.simpleName}")

@@ -357,9 +357,8 @@ class MainActivity : ComponentActivity() {
                                 Text(label("Ready to listen", "கேட்கத் தயார்"), style = MaterialTheme.typography.h5, color = ink)
                                 Spacer(Modifier.height(24.dp))
                                 Box(Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-                                    Button(onClick = { listen(language) }, modifier = Modifier.size(220.dp), shape = CircleShape) {
-                                        Text(if (listening) when(language) { "ta" -> "கேட்கிறது…"; "hi" -> "सुन रहा है…"; else -> "Listening…" }
-                                            else "●\n" + getString(R.string.speak_command), style = MaterialTheme.typography.h5)
+                                    Button(onClick = { speech.stop(); openVision() }, modifier = Modifier.size(220.dp), shape = CircleShape) {
+                                        Text(when (language) { "ta" -> "●\nசுற்றுப்புறம்"; "hi" -> "●\nआसपास देखें"; else -> "●\nExplore" }, style = MaterialTheme.typography.h5)
                                     }
                                 }
                                 Spacer(Modifier.height(24.dp))

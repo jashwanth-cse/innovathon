@@ -90,9 +90,10 @@ class DeviceApi(private val context: Context) {
 
     fun ask(question: String): String = gemini(JSONArray().put(JSONObject().put("text", question.take(500))), false)
 
-    fun describe(jpeg: ByteArray, target: String): String {
+    fun describe(jpeg: ByteArray, target: String, question: String? = null): String {
         require(jpeg.size in 2..900_000 && jpeg[0] == 0xff.toByte() && jpeg[1] == 0xd8.toByte())
-        val prompt = if (target == "All") "Describe one important visible object or potential obstacle in this frame in one short sentence. If uncertain, say so."
+        val prompt = if (!question.isNullOrBlank()) "Answer this user's spoken question about the supplied camera frame in one concise sentence: ${question.take(180)}. If the answer is not visible, say so. Do not invent a location or safe path."
+            else if (target == "All") "Describe one important visible object or potential obstacle in this frame in one short sentence. If uncertain, say so."
             else "Is a $target visible in this frame? Answer in one short sentence with left, centre, or right if visible. Do not describe other objects."
         val parts = JSONArray().put(JSONObject().put("text", prompt)).put(JSONObject().put("inline_data",
             JSONObject().put("mime_type", "image/jpeg").put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))))
