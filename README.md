@@ -60,6 +60,7 @@ The package ID remains `org.accesspath.prototype` so installed prototypes can up
 
 ### Release links
 
+- [Download v2.0.0 APK](https://github.com/jashwanth-cse/innovathon/releases/download/v2.0.0/Vali-Thunai-v2.0.0.apk)
 - [Download v1.0.0 APK](https://github.com/jashwanth-cse/innovathon/releases/download/v1.0.0/Vali-Thunai-v1.0.0.apk)
 - [Vali Thunai Studio](https://vali-thunai.web.app)
 
